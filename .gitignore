@@ -1,37 +1,88 @@
-# Root
+# ==================================================
+# ROOT - ENVIRONMENT & OS
+# ==================================================
 .env
-.env.local
+.env.*
+!.env.example
+
 .DS_Store
 Thumbs.db
+Desktop.ini
 *.log
 
-# Backend
+# ==================================================
+# BACKEND - LARAVEL / PHP
+# ==================================================
 backend/vendor/
 backend/node_modules/
+
+backend/.env
+backend/.env.*
+!backend/.env.example
+
 backend/storage/*.key
 backend/storage/logs/*
 backend/storage/framework/cache/*
 backend/storage/framework/sessions/*
 backend/storage/framework/views/*
+backend/storage/app/private/*
+
 backend/bootstrap/cache/*
+
+backend/database/*.sqlite
+backend/database/*.sqlite-*
+
 !backend/storage/logs/.gitignore
 !backend/storage/framework/**/.gitignore
-backend/.env
-backend/database/database.sqlite
 
-# Frontend
+# ==================================================
+# FRONTEND - REACT / VITE
+# ==================================================
 frontend/node_modules/
 frontend/dist/
-frontend/.env
-frontend/.env.local
+frontend/build/
+frontend/coverage/
 
-# Tools / IDE
+frontend/.env
+frontend/.env.*
+!frontend/.env.example
+
+frontend/.env.mobile
+
+# ==================================================
+# CAPACITOR / ANDROID
+# ==================================================
+android/.gradle/
+android/app/build/
+android/build/
+android/local.properties
+
+# ==================================================
+# TOOLS / IDE
+# ==================================================
 .idea/
 .vscode/
 *.swp
+*.swo
 
-# Jangan commit folder backup lokal (backup di luar repo / sibling)
+# ==================================================
+# BACKUPS / TEMPORARY FILES
+# ==================================================
 backups/
-*.backup/
+*.backup
+*.bak
+*.tmp
 
-frontend/.env.mobile
+# ==================================================
+# DEBUG / PROBE / STRUCTURE DUMPS (bukan kode aplikasi)
+# ==================================================
+backend/probe_*.php
+backend/cek_epicor*
+backend/routes_api.json
+frontend/cek_frontend*
+frontend/project_structure.txt
+/project_structure.txt
+/structure*.txt
+/halaman.txt
+
+
