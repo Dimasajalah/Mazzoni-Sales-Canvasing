@@ -31,21 +31,21 @@ export default function QuoteAddLine() {
 
   useEffect(() => {
     let alive = true
-    ;(async () => {
-      try {
-        const [quoteData, sampleData] = await Promise.all([getQuote(id), getApprovedSamples(id)])
-        if (alive) {
-          setQuote(quoteData)
-          setSamples(listOf(sampleData))
-          setLoadState(quoteData ? 'ready' : 'missing')
+      ; (async () => {
+        try {
+          const [quoteData, sampleData] = await Promise.all([getQuote(id), getApprovedSamples(id)])
+          if (alive) {
+            setQuote(quoteData)
+            setSamples(listOf(sampleData))
+            setLoadState(quoteData ? 'ready' : 'missing')
+          }
+        } catch (e) {
+          if (alive) {
+            showToast(e.message || 'Gagal memuat sample yang disetujui', { warn: true })
+            setLoadState('missing')
+          }
         }
-      } catch (e) {
-        if (alive) {
-          showToast(e.message || 'Gagal memuat sample yang disetujui', { warn: true })
-          setLoadState('missing')
-        }
-      }
-    })()
+      })()
     return () => {
       alive = false
     }
@@ -95,9 +95,9 @@ export default function QuoteAddLine() {
           <div>Add Line</div>
           <div className="tt-sub">
             {quote
-              ? [leadId ? `Quote ${quoteCode({ id: leadId })}` : null, quote.customer?.name || quote.lead?.business_name]
-                  .filter(Boolean)
-                  .join(' · ')
+              ? [quote.epicor_quote_num ? `Quote ${quote.epicor_quote_num}` : null, quote.customer?.name || quote.lead?.business_name]
+                .filter(Boolean)
+                .join(' · ')
               : ''}
           </div>
         </div>

@@ -6,8 +6,8 @@ use App\Models\Customer;
 use App\Models\User;
 use App\Services\Epicor\EpicorClient;
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 use Throwable;
 
 class SyncCustomersFromEpicor extends Command
@@ -15,24 +15,28 @@ class SyncCustomersFromEpicor extends Command
     /**
      * php artisan epicor:sync-customers
      * php artisan epicor:sync-customers --dry-run
+     * php artisan epicor:sync-customers --baq=BMT_Customer_Journey2 --dry-run
      */
-    protected $signature = 'epicor:sync-customers {--dry-run : Tampilkan hasil tanpa menyimpan ke database}';
+    protected $signature = 'epicor:sync-customers
+                            {--dry-run : Tampilkan hasil tanpa menyimpan ke database}
+                            {--baq= : Nama BAQ Customer (bawaan: EPICOR_CUSTOMER_BAQ, lalu zIWCustomer)}';
 
-    protected $description = 'Sync data Customer dari Epicor BAQ zES_Customers ke tabel customers lokal';
+    protected $description = 'Sync data Customer dari Epicor BAQ ke tabel customers lokal';
 
     private const BAQ_ID = 'zIWCustomer';
 
     public function handle(EpicorClient $client): int
     {
         $dryRun = (bool) $this->option('dry-run');
+        $baqId = (string) ($this->option('baq') ?: config('services.epicor.customer_baq', self::BAQ_ID));
 
-        $this->info('Mengambil data dari Epicor BAQ: ' . self::BAQ_ID);
+        $this->info('Mengambil data dari Epicor BAQ: ' . $baqId);
 
         try {
-            $rows = $client->getBaq(self::BAQ_ID);
+            $rows = $client->getBaq($baqId);
         } catch (Throwable $e) {
             $this->error('Gagal mengambil data dari Epicor: ' . $e->getMessage());
-            Log::error('SyncCustomersFromEpicor: gagal fetch BAQ', ['error' => $e->getMessage()]);
+            Log::error('SyncCustomersFromEpicor: gagal fetch BAQ', ['baq' => $baqId, 'error' => $e->getMessage()]);
 
             return self::FAILURE;
         }
@@ -50,6 +54,12 @@ class SyncCustomersFromEpicor extends Command
         $updated = 0;
         $skipped = 0;
         $unmatchedSalesReps = [];
+
+        $hasGroupColumn = Schema::hasColumn('customers', 'customer_group');
+        $hasTerritoryColumn = Schema::hasColumn('customers', 'territory');
+        $hasTypeColumn = Schema::hasColumn('customers', 'customer_type');
+        $termsCols = array_values(array_filter(['payment_terms', 'currency'], fn ($c) => Schema::hasColumn('customers', $c)));
+        $detailCols = array_values(array_filter(['kelurahan', 'kecamatan', 'postal_code'], fn ($c) => Schema::hasColumn('customers', $c)));
 
         $bar = $this->output->createProgressBar($total);
         $bar->start();
@@ -75,15 +85,12 @@ class SyncCustomersFromEpicor extends Command
                 $salespersonId = $existingRow?->salesperson_id;
             }
 
-            $address = collect([
-                $row['Customer_Address1'] ?? null,
-                $row['Customer_Address2'] ?? null,
-                $row['Customer_Address3'] ?? null,
-            ])->filter(fn ($line) => filled($line))->implode("\n");
+            // FDD 4.2: Address 1 = Customer.Address1 saja (Address 2 dan 3 menjadi Kelurahan dan Kecamatan).
+            $address = filled($row['Customer_Address1'] ?? null) ? trim((string) $row['Customer_Address1']) : null;
 
             $attributes = [
                 'name'                 => $row['Customer_Name'] ?? $customerCode,
-                'address'              => $address ?: null,
+                'address'              => $address,
                 'city'                 => $row['Customer_City'] ?? null,
                 'phone'                => $row['Customer_PhoneNum'] ?? null,
                 'email'                => $row['Customer_EMailAddress'] ?: null,
@@ -97,6 +104,72 @@ class SyncCustomersFromEpicor extends Command
                 'sync_status'          => 'SYNCED',
                 'last_sync_at'         => now(),
             ];
+
+            // FDD Journey to Order 4.1: Customer.State -> Province, Customer.GroupCode -> Customer Group.
+            // Hanya diisi bila BAQ mengirim kuncinya, supaya data lokal tidak terhapus kalau BAQ belum memuat kolom itu.
+            if (array_key_exists('Customer_State', $row)) {
+                $attributes['province'] = filled($row['Customer_State']) ? $row['Customer_State'] : null;
+            }
+            if ($hasGroupColumn && array_key_exists('Customer_GroupCode', $row)) {
+                $attributes['customer_group'] = filled($row['Customer_GroupCode']) ? $row['Customer_GroupCode'] : null;
+            }
+
+            // FDD 2.2: Customer.TerritoryID -> Territory. Dasar kepemilikan Customer belum diputuskan (FDD 5.2),
+            // jadi nilainya hanya disimpan dan tidak dipakai menyaring daftar.
+            if ($hasTerritoryColumn && array_key_exists('Customer_TerritoryID', $row)) {
+                $attributes['territory'] = filled($row['Customer_TerritoryID']) ? trim((string) $row['Customer_TerritoryID']) : null;
+            }
+
+            // FDD 4.2 B02: Customer.CustomerType -> chip Tipe. Disimpan sebagai kode Epicor (CUS, PRO, SUS).
+            if ($hasTypeColumn && array_key_exists('Customer_CustomerType', $row)) {
+                $attributes['customer_type'] = filled($row['Customer_CustomerType']) ? trim((string) $row['Customer_CustomerType']) : null;
+            }
+
+            // FDD 4.2: NIK, Salesperson, Country, Min Shelf Life; FDD 4.3: Saldo Claim. Hanya diisi bila BAQ mengirim kuncinya.
+            if (array_key_exists('Customer_NIKNum_c', $row)) {
+                $attributes['nik_pic'] = filled($row['Customer_NIKNum_c']) ? trim((string) $row['Customer_NIKNum_c']) : null;
+            }
+            if (array_key_exists('Customer_BMT_ClaimValue_c', $row)) {
+                $attributes['claim_balance'] = (float) ($row['Customer_BMT_ClaimValue_c'] ?? 0);
+            }
+            if (array_key_exists('Customer_MinShelfLife_c', $row)) {
+                $attributes['min_shelf_life_days'] = (int) ($row['Customer_MinShelfLife_c'] ?? 0);
+            }
+            if (filled($row['SalesRep_Name'] ?? null)) {
+                $attributes['salesperson_name'] = trim((string) $row['SalesRep_Name']);
+            }
+            if (array_key_exists('Customer_Country', $row)) {
+                $attributes['country'] = filled($row['Customer_Country']) ? trim((string) $row['Customer_Country']) : null;
+            }
+
+            // FDD 4.3 Credit Total = TotOpenCredit dari Erp.BO.CustomerSvc/GetByID (terbukti sama dengan layar Epicor).
+            // Gagal untuk satu customer tidak menghentikan sync; nilai lama dipertahankan.
+            if (filled($row['Customer_CustNum'] ?? null)) {
+                try {
+                    $custRow = $client->getCustomerByID((int) $row['Customer_CustNum']);
+                    if ($custRow !== null && array_key_exists('TotOpenCredit', $custRow)) {
+                        $attributes['credit_total'] = (float) $custRow['TotOpenCredit'];
+                    }
+                } catch (Throwable $e) {
+                    Log::warning('SyncCustomersFromEpicor: gagal ambil TotOpenCredit', [
+                        'customer' => $customerCode, 'error' => $e->getMessage(),
+                    ]);
+                }
+            }
+
+            // FDD 4.3: Customer.TermsCode -> Terms, Customer.CurrencyCode -> Currency. Hanya dibaca di aplikasi, tampil sebagai kode.
+            foreach (['payment_terms' => 'Customer_TermsCode', 'currency' => 'Customer_CurrencyCode'] as $col => $key) {
+                if (array_key_exists($key, $row) && in_array($col, $termsCols, true)) {
+                    $attributes[$col] = filled($row[$key]) ? trim((string) $row[$key]) : null;
+                }
+            }
+
+            // FDD 3.1.7 / 4.2: Address 2 = Kelurahan, Address 3 = Kecamatan, ZIP = Postal Code.
+            foreach (['kelurahan' => 'Customer_Address2', 'kecamatan' => 'Customer_Address3', 'postal_code' => 'Customer_Zip'] as $col => $key) {
+                if (array_key_exists($key, $row) && in_array($col, $detailCols, true)) {
+                    $attributes[$col] = filled($row[$key]) ? trim((string) $row[$key]) : null;
+                }
+            }
 
             if ($dryRun) {
                 $this->newLine();

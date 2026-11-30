@@ -1,7 +1,7 @@
 //frontend/src/components/ui.jsx
 import { useNavigate } from 'react-router-dom'
 
-export function TopBar({ title, backTo, onBack }) {
+export function TopBar({ title, backTo, onBack, right }) {
   const nav = useNavigate()
   return (
     <div className="topbar">
@@ -29,6 +29,7 @@ export function TopBar({ title, backTo, onBack }) {
         </svg>
       </button>
       <div className="tt">{title}</div>
+      {right ? <div style={{ marginLeft: 'auto' }}>{right}</div> : null}
     </div>
   )
 }
@@ -115,6 +116,6 @@ function formatShort(n) {
   return String(Math.round(v))
 }
 
-export function Screen({ children, noNav = false }) {
-  return <div className={`screen active-react${noNav ? ' no-nav' : ''}`}>{children}</div>
+export function Screen({ children, noNav = false, className = '' }) {
+  return <div className={`screen active-react${noNav ? ' no-nav' : ''}${className ? ' ' + className : ''}`}>{children}</div>
 }

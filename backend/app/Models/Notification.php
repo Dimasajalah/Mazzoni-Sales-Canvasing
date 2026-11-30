@@ -1,5 +1,5 @@
 <?php
-
+//backend/app/Models/Notification.php
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Notification extends Model
 {
+    protected $table = 'app_notifications'; // hindari bentrok dengan tabel "notifications" bawaan Laravel
+
     protected $fillable = ['user_id', 'title', 'body', 'type', 'data', 'read_at'];
 
     protected function casts(): array

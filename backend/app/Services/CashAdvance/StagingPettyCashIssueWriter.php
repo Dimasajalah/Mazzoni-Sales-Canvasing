@@ -39,6 +39,13 @@ class StagingPettyCashIssueWriter implements PettyCashIssueWriter
         ];
     }
 
+    public function previewDocumentNumber(string $salesId): ?string
+    {
+        $nextId = (CashAdvanceStagingIssue::max('id') ?? 0) + 1;
+
+        return 'CD-'.str_pad((string) (7 + $nextId), 4, '0', STR_PAD_LEFT);
+    }
+
     public function attach(int|string $issueId, array $storedPaths): void
     {
         $issue = CashAdvanceStagingIssue::findOrFail($issueId);

@@ -53,6 +53,15 @@ export function bucketOf(days) {
   return 3
 }
 
+/** Label & warna aging piutang (TOP 10 Outstanding, Home). 31-60 hari tampil sebagai chip; sisanya teks polos. */
+export function agingMeta(days) {
+  const b = bucketOf(days)
+  if (b === 0) return { label: 'Lancar', color: '#1F8A4C', chip: false }
+  if (b === 1) return { label: '1-30 hari', color: '#8A6D1A', chip: false }
+  if (b === 2) return { label: '31-60 hari', color: '#B34F1E', bg: '#FDEEE4', chip: true }
+  return { label: '60+ hari', color: '#D1283F', chip: false }
+}
+
 export const STAGE_LABEL = { LEAD: 'Lead', OPPORTUNITY: 'Opportunity', QUOTE: 'Quote' }
 
 // Warna berupa hex (bukan var()) supaya bisa disambung akhiran transparansi, mis. `${warna}22`.

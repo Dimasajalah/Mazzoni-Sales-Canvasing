@@ -1,5 +1,5 @@
 <?php
-
+//backend/app/Http/Controllers/Api/V1/InventoryController.php
 namespace App\Http\Controllers\Api\V1;
 
 use App\Helpers\ApiResponse;
@@ -9,6 +9,7 @@ use App\Services\InventoryService;
 use App\Services\ProductService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class InventoryController extends Controller
 {
@@ -19,9 +20,29 @@ class InventoryController extends Controller
 
     public function index(Request $request): JsonResponse
     {
+        $filters = $request->only(['q', 'warehouse']);
+        if ($request->boolean('my_part')) {
+            $filters['my_product_ids'] = $this->myProductIds($request->user());
+        }
+
         return ApiResponse::success(
-            $this->inventoryService->list($request->only(['q', 'warehouse']), (int) $request->get('per_page', 50))
+            $this->inventoryService->list($filters, (int) $request->get('per_page', 50))
         );
+    }
+
+    /** Filter "My Part": product yang pernah masuk Quote atau Order milik salesperson yang login. */
+    private function myProductIds($user): array
+    {
+        $sp = $user?->salesperson_id;
+        if (! $sp) {
+            return [];
+        }
+        $a = DB::table('sales_order_lines')->join('sales_orders', 'sales_orders.id', '=', 'sales_order_lines.order_id')
+            ->where('sales_orders.salesperson_id', $sp)->whereNotNull('sales_order_lines.product_id')->pluck('sales_order_lines.product_id');
+        $b = DB::table('quote_lines')->join('quotes', 'quotes.id', '=', 'quote_lines.quote_id')
+            ->where('quotes.salesperson_id', $sp)->whereNotNull('quote_lines.product_id')->pluck('quote_lines.product_id');
+
+        return $a->merge($b)->unique()->values()->all();
     }
 
     public function products(Request $request): JsonResponse

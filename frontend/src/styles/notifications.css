@@ -1,13 +1,19 @@
-/* Pemberitahuan uang muka (Petty Cash tahap 2) notification.css*/
-.nt-list{ display:flex; flex-direction:column; gap:10px; padding:14px 16px 24px; }
-.nt-readall{ align-self:flex-end; padding:6px 12px; border:1px solid #E1DAC9; border-radius:999px; background:#FFFFFF; color:var(--text); font:inherit; font-size:12px; font-weight:800; cursor:pointer; }
-.nt-card{ display:flex; gap:12px; align-items:flex-start; width:100%; padding:14px; border:1px solid #ECE5D8; border-radius:16px; background:#FFFFFF; text-align:left; font:inherit; cursor:pointer; }
-.nt-card.new{ border-color:#BFE3CE; background:#F5FBF7; }
-.nt-dot{ flex:none; width:10px; height:10px; margin-top:5px; border-radius:50%; background:transparent; }
-.nt-card.new .nt-dot{ background:#1F8A4C; }
-.nt-body{ display:flex; flex-direction:column; gap:2px; min-width:0; }
-.nt-title{ font-size:12px; font-weight:800; color:var(--mut); }
-.nt-amount{ font-size:20px; font-weight:800; color:var(--text); line-height:1.2; }
-.nt-sub{ font-size:11.5px; line-height:1.4; color:var(--faint); }
+/* frontend/src/styles/notification.css
+Notifikasi (feed umum: Cash Advance, Sales Order, Quotation, Pembayaran, Invoice) */
+.nt-page{ margin:calc(-1 * var(--top)) -18px -92px; padding:var(--top) 0 92px; min-height:calc(100% + var(--top) + 92px); background:#FFFFFF; }
+.nt-topbar{ gap:14px; }
+.nt-topbar .tt{ font-size:18px; font-weight:800; }
+.nt-settings{ margin-left:auto; flex:none; width:32px; height:32px; border-radius:10px; border:0; background:#F4F6F8; color:#374151; display:grid; place-items:center; cursor:pointer; }
+
+.nt-list{ display:flex; flex-direction:column; padding:4px 16px 90px; }
+.nt-row{ display:flex; align-items:flex-start; gap:12px; width:100%; padding:14px 0; border:0; background:transparent; text-align:left; font:inherit; cursor:pointer; }
+.nt-ic{ flex:none; width:34px; height:34px; border-radius:10px; display:grid; place-items:center; }
+.nt-body{ flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
+.nt-title{ font-size:12.5px; font-weight:800; color:#1A1F2B; }
+.nt-title.danger{ color:#D1283F; }
+.nt-sub{ font-size:11px; color:#6B7280; }
+.nt-time{ margin-top:2px; font-size:10px; color:#9C9487; }
+.nt-chev{ flex:none; align-self:center; color:#C9C2B3; }
+
 .nt-bell{ position:relative; display:grid; place-items:center; width:40px; height:40px; border:0; border-radius:12px; background:transparent; color:inherit; cursor:pointer; }
 .nt-badge{ position:absolute; top:3px; right:3px; min-width:17px; height:17px; padding:0 4px; border-radius:999px; background:#D3293C; color:#FFFFFF; font-size:10px; font-weight:800; line-height:17px; text-align:center; }

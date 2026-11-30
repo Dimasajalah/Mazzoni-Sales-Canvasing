@@ -5,6 +5,9 @@ use App\Http\Controllers\Api\HealthController;
 use App\Http\Controllers\Api\V1\ARController;
 use App\Http\Controllers\Api\V1\CodeMappingController;
 use App\Http\Controllers\Api\V1\CompetitorController;
+use App\Http\Controllers\Api\V1\CustomerContactController;
+use App\Http\Controllers\Api\V1\CustomerShipToController;
+use App\Http\Controllers\Api\V1\CustomerArController;
 use App\Http\Controllers\Api\V1\DelegationController;
 use App\Http\Controllers\Api\V1\DiscountStrataController;
 use App\Http\Controllers\Api\V1\ProductPackagingController;
@@ -25,6 +28,7 @@ use App\Http\Controllers\Api\V1\SalesOrderController;
 use App\Http\Controllers\Api\V1\SearchController;
 use App\Http\Controllers\Api\V1\VisitController;
 use App\Http\Controllers\Api\V1\TaskController;
+use App\Http\Controllers\Api\V1\TaskReasonController;
 use App\Http\Controllers\Api\V1\ProductSampleController;
 use App\Http\Controllers\Api\V1\CashAdvanceNotificationController;
 use App\Http\Controllers\Api\V1\MarketingBudgetController;
@@ -44,6 +48,8 @@ use App\Http\Controllers\Api\V1\MarketingSampleRequestController;
 use App\Http\Controllers\Api\V1\MarketingIssueController;
 use App\Http\Controllers\Api\V1\SalesAchievementController;
 use App\Http\Controllers\Api\V1\CashAdvanceController;
+use App\Http\Controllers\Api\V1\NotificationController;
+use App\Http\Controllers\Api\V1\SalesCashDeskController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/health', [HealthController::class, 'health']);
@@ -60,6 +66,11 @@ Route::prefix('v1')->group(function () {
         Route::get('/dashboard', [DashboardController::class, 'index']);
         Route::get('/search', [SearchController::class, 'index']);
 
+        Route::get('/notifications', [NotificationController::class, 'index']);
+        Route::post('/notifications/read-all', [NotificationController::class, 'readAll']);
+        Route::post('/notifications/{id}/read', [NotificationController::class, 'read']);
+
+        Route::get('/leads/next-number', [LeadController::class, 'nextNumber']);
         Route::apiResource('leads', LeadController::class);
         Route::post('/leads/{id}/followups', [LeadController::class, 'followup']);
         Route::post('/leads/{lead}/followup', [LeadController::class, 'followup']);
@@ -73,9 +84,11 @@ Route::prefix('v1')->group(function () {
         Route::patch('/lead-tasks/{id}', [LeadTaskController::class, 'update']);
         Route::post('/lead-tasks/{id}/conclude', [LeadTaskController::class, 'conclude']);
         Route::get('/task-templates', [TaskController::class, 'templates']);
+        Route::get('/task-reasons', [TaskReasonController::class, 'index']);
         Route::post('/quotes/{id}/lines/replace', [QuoteController::class, 'replaceLines']);
         Route::get('/quotes/{id}/approved-samples', [QuoteController::class, 'approvedSamples']);
         Route::get('/quotes/{id}/product-search', [QuoteController::class, 'productSearch']);
+        Route::get('/quotes/{id}/epicor-parts', [QuoteController::class, 'epicorParts']);
         Route::get('/marketing/star-outlet-candidates', [StarOutletController::class, 'candidates']);
         Route::get('/marketing/star-outlets', [StarOutletController::class, 'index']);
         Route::post('/marketing/star-outlets', [StarOutletController::class, 'store']);
@@ -173,7 +186,15 @@ Route::prefix('v1')->group(function () {
 
         Route::get('/competitors', [CompetitorController::class, 'index']);
         Route::post('/competitors', [CompetitorController::class, 'store']);
-
+        Route::patch('/competitors/{id}', [CompetitorController::class, 'update']);
+        Route::get('/customers/{id}/contacts', [CustomerContactController::class, 'index']);
+        Route::patch('/customers/{id}/contacts/{contactId}', [CustomerContactController::class, 'update']);
+        Route::post('/customers/{id}/contacts', [CustomerContactController::class, 'store']);
+        Route::get('/customers/{id}/ship-tos', [CustomerShipToController::class, 'index']);
+        Route::post('/customers/{id}/ship-tos', [CustomerShipToController::class, 'store']);
+        Route::post('/customers/{id}/ship-tos/{shipToId}/primary', [CustomerShipToController::class, 'setPrimary']);
+        Route::get('/customers/{id}/ar-summary', [CustomerArController::class, 'summary']);
+        Route::get('/customers/{id}/ar-summary', [CustomerArController::class, 'summary']);
         // Peran, delegasi, dan laporan NOO (Tahap 7)
         Route::get('/delegation-targets', [DelegationController::class, 'targets']);
         Route::get('/delegations', [DelegationController::class, 'index']);
@@ -188,6 +209,7 @@ Route::prefix('v1')->group(function () {
         Route::get('/marketing/events/{id}', [MarketingEventController::class, 'show']);
 
         Route::get('/users', [UserAdminController::class, 'index']);
+        Route::get('/assignable-users', [UserAdminController::class, 'assignable']);
         Route::post('/users', [UserAdminController::class, 'store']);
         Route::patch('/users/{id}', [UserAdminController::class, 'update']);
 
@@ -195,20 +217,23 @@ Route::prefix('v1')->group(function () {
         Route::get('/quotes', [QuoteController::class, 'index']);
         Route::post('/quotes', [QuoteController::class, 'store']);
         Route::get('/quotes/{id}', [QuoteController::class, 'show']);
+        Route::get('/sales-reps', [QuoteController::class, 'salesReps']);
         Route::patch('/quotes/{id}', [QuoteController::class, 'update']);
         Route::post('/quotes/{id}/header', [QuoteController::class, 'update']);
         Route::get('/quotes/{id}/pdf', [QuoteController::class, 'pdf']);
         Route::put('/quotes/{id}/lines', [QuoteController::class, 'replaceLines']);
         Route::post('/quotes/{id}/mark-quoted', [QuoteController::class, 'markQuoted']);
         Route::post('/quotes/{id}/competitors', [QuoteController::class, 'attachCompetitor']);
-        Route::delete('/quotes/{id}/competitors/{competitorId}', [QuoteController::class, 'detachCompetitor']);
+        Route::patch('/quotes/{id}/competitors/{competitorId}', [QuoteController::class, 'updateCompetitor']);
         Route::post('/quotes/{id}/convert-to-order', [QuoteController::class, 'convertToOrder']);
+        Route::post('/quotes/{id}/epicor-order', [QuoteController::class, 'createEpicorOrder']);
         Route::get('/leads/{id}/promos', [LeadPromoController::class, 'index']);
         Route::post('/leads/{id}/promos', [LeadPromoController::class, 'apply']);
         Route::post('/leads/{id}/promos/remove', [LeadPromoController::class, 'remove']);
-        Route::post('/quotes/{id}/lines/{lineId}/bind-part', [QuoteController::class, 'bindPart']);
         Route::post('/quotes/{id}/checkout', [QuoteController::class, 'convertToOrder']);
+        Route::post('/quotes/{id}/lines/{lineId}/part', [QuoteController::class, 'bindLinePart']);
 
+        Route::get('/customers/activity-dates', [CustomerController::class, 'activityDates']);
         Route::apiResource('customers', CustomerController::class);
         Route::get('/customers/{id}/aging', [ARController::class, 'customerAging']);
         Route::get('/customers/{id}/activity', [CustomerController::class, 'activity']);
@@ -216,7 +241,9 @@ Route::prefix('v1')->group(function () {
         Route::post('/customers/{id}/delegate-pic', [CustomerController::class, 'delegatePic']);
 
         Route::get('/visits', [VisitController::class, 'index']);
+        Route::get('/visits/daily', [VisitController::class, 'daily']);
         Route::get('/visits/{id}', [VisitController::class, 'show']);
+        Route::get('/visits/{id}/timeline', [VisitController::class, 'timeline']);
         Route::post('/visits/checkin', [VisitController::class, 'checkin']);
         Route::post('/visits/{id}/checkout', [VisitController::class, 'checkout']);
 
@@ -242,7 +269,31 @@ Route::prefix('v1')->group(function () {
 
         Route::get('/orders', [SalesOrderController::class, 'index']);
         Route::post('/orders', [SalesOrderController::class, 'store']);
+        Route::get('/epicor-orders/{orderNum}', [SalesOrderController::class, 'showEpicor']);
+        Route::get('/epicor-orders/{orderNum}/totals', [SalesOrderController::class, 'epicorTotals'])->whereNumber('orderNum');
+        Route::get('/epicor-orders/{orderNum}/flow', [SalesOrderController::class, 'epicorFlow'])->whereNumber('orderNum');
+        Route::get('/epicor-orders/{orderNum}/links', [SalesOrderController::class, 'epicorOrderLinks'])->whereNumber('orderNum');
+        Route::get('/customers/{id}/activity-summary', [SalesOrderController::class, 'customerActivitySummary'])->whereNumber('id');
+        Route::get('/customers/{id}/orders-list', [SalesOrderController::class, 'customerOrders'])->whereNumber('id');
+        Route::get('/customers/{id}/shipments-list', [SalesOrderController::class, 'customerShipments'])->whereNumber('id');
+        Route::get('/customers/{id}/invoices-list', [SalesOrderController::class, 'customerInvoices'])->whereNumber('id');
+        Route::get('/customers/{id}/payments-list', [SalesOrderController::class, 'customerPayments'])->whereNumber('id');
+        Route::get('/customers/{id}/rma-list', [SalesOrderController::class, 'customerRma'])->whereNumber('id');
+Route::get('/customers/{id}/cases-list', [SalesOrderController::class, 'customerCases'])->whereNumber('id');
+        Route::get('/quotes/{id}/epicor-orders', [SalesOrderController::class, 'epicorOrdersOfQuote'])->whereNumber('id');
+        Route::get('/epicor-terms', [SalesOrderController::class, 'epicorTerms']);
+        Route::post('/epicor-orders/{orderNum}/header', [SalesOrderController::class, 'saveEpicorHeader'])->whereNumber('orderNum');
+        Route::get('/epicor-line-options', [SalesOrderController::class, 'epicorLineOptions']);
+        Route::get('/epicor-part-uoms', [SalesOrderController::class, 'epicorPartUoms']);
+        Route::get('/epicor-part-search', [SalesOrderController::class, 'epicorPartSearch']);
+        Route::get('/epicor-orders/{orderNum}/lines/{lineId}', [SalesOrderController::class, 'showEpicorLine'])->whereNumber(['orderNum', 'lineId']);
+        Route::post('/epicor-orders/{orderNum}/lines/{lineId}', [SalesOrderController::class, 'saveEpicorLine'])->whereNumber('orderNum')->where('lineId', '[0-9]+|new');
+        Route::get('/epicor-orders/{orderNum}/lines/{lineId}/releases', [SalesOrderController::class, 'epicorReleases'])->whereNumber(['orderNum', 'lineId']);
+        Route::get('/epicor-orders/{orderNum}/lines/{lineId}/releases/{relId}', [SalesOrderController::class, 'showEpicorRelease'])->whereNumber(['orderNum', 'lineId'])->where('relId', '[0-9]+|new');
+        Route::post('/epicor-orders/{orderNum}/lines/{lineId}/releases/{relId}', [SalesOrderController::class, 'saveEpicorRelease'])->whereNumber(['orderNum', 'lineId'])->where('relId', '[0-9]+|new');
         Route::get('/orders/{id}', [SalesOrderController::class, 'show']);
+        Route::patch('/orders/{id}/lines/{lineId}', [SalesOrderController::class, 'updateLine'])->whereNumber(['id', 'lineId']);
+        Route::get('/orders/{id}/deposits', [SalesOrderController::class, 'deposits'])->whereNumber('id');
         Route::get('/orders/{id}/tracker', [SalesOrderController::class, 'tracker']);
 
         Route::get('/ar/aging', [ARController::class, 'aging']);
@@ -291,8 +342,18 @@ Route::prefix('v1')->group(function () {
         Route::get('/cash-advance/summary', [CashAdvanceController::class, 'summary']);
         Route::get('/cash-advance/categories', [CashAdvanceController::class, 'categories']);
         Route::get('/cash-advance/documents', [CashAdvanceController::class, 'documents']);
+        Route::get('/cash-advance/documents/{cashDocument}', [CashAdvanceController::class, 'document'])->where('cashDocument', 'CD-[0-9]+');
+        Route::get('/cash-advance/issues/next-document', [CashAdvanceController::class, 'nextDocumentNumber']);
 
+        Route::get('/cash-advance/issues/next-document', [CashAdvanceController::class, 'nextDocumentNumber']);
         Route::post('/cash-advance/issues', [CashAdvanceController::class, 'store']);
         Route::post('/cash-advance/issues/{issue}/attachments', [CashAdvanceController::class, 'uploadAttachments']);
+        Route::get('/cash-advance/receipt-notifications', [CashAdvanceController::class, 'receiptNotifications']);
+        Route::post('/cash-advance/receipt-notifications/mark-viewed', [CashAdvanceController::class, 'markReceiptNotificationsViewed']);
+
+        Route::get('/admin/sales-cash-desk', [SalesCashDeskController::class, 'index']);
+        Route::get('/admin/sales-cash-desk/search-epicor', [SalesCashDeskController::class, 'searchEpicor']);
+        Route::post('/admin/sales-cash-desk', [SalesCashDeskController::class, 'store']);
+        Route::delete('/admin/sales-cash-desk/{id}', [SalesCashDeskController::class, 'destroy']);
     });
 });

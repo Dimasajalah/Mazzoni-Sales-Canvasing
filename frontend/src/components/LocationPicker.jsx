@@ -12,7 +12,7 @@ const DEFAULT_CENTER = { lat: -7.2575, lng: 112.7521 } // Surabaya
 const EPS = 1e-6
 const same = (a, b) => Boolean(a && b) && Math.abs(a.lat - b.lat) < EPS && Math.abs(a.lng - b.lng) < EPS
 
-export default function LocationPicker({ value, onChange, onAddressChange, height = 300, showSearch = true }) {
+export default function LocationPicker({ value, onChange, onAddressChange, height = 300, showSearch = true, showCard = true }) {
   const initial = value || DEFAULT_CENTER
   const [position, setPosition] = useState(initial)
   // Lokasi dianggap dipilih bila datang dari parent (GPS/geocoding alamat) atau peta digeser/dicari.
@@ -263,24 +263,26 @@ export default function LocationPicker({ value, onChange, onAddressChange, heigh
         )}
       </div>
 
-      <div className="lp-card">
-        <span className="lp-card-ic">📌</span>
-        <div className="lp-card-body">
-          <div className="lp-addr">
-            {addressState === 'loading'
-              ? 'Mencari alamat…'
-              : address ||
-                (addressState === 'error'
-                  ? 'Alamat tidak tersedia — isi manual di kolom Alamat.'
-                  : showSearch
-                    ? 'Geser peta atau cari alamat untuk memilih lokasi'
-                    : 'Isi Alamat di atas untuk memunculkan peta')}
-          </div>
-          <div className="lp-coord muted">
-            {chosen ? `${position.lat.toFixed(6)}, ${position.lng.toFixed(6)}` : 'Belum ada lokasi dipilih'}
+      {showCard && (
+        <div className="lp-card">
+          <span className="lp-card-ic">📌</span>
+          <div className="lp-card-body">
+            <div className="lp-addr">
+              {addressState === 'loading'
+                ? 'Mencari alamat…'
+                : address ||
+                  (addressState === 'error'
+                    ? 'Alamat tidak tersedia — isi manual di kolom Alamat.'
+                    : showSearch
+                      ? 'Geser peta atau cari alamat untuk memilih lokasi'
+                      : 'Isi Alamat di atas untuk memunculkan peta')}
+            </div>
+            <div className="lp-coord muted">
+              {chosen ? `${position.lat.toFixed(6)}, ${position.lng.toFixed(6)}` : 'Belum ada lokasi dipilih'}
+            </div>
           </div>
         </div>
-      </div>
+      )}
     </div>
   )
 }

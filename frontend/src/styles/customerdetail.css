@@ -1,5 +1,20 @@
 /* ===== 04 Customer Detail: Info (dokumen hal. 16) ===== */
-.topbar.cd-top{ margin-bottom:0; border-bottom:none; }
+.screen.cd-page{ display:flex; flex-direction:column; overflow:hidden; padding:0; }
+.screen.cd-page .cd-top{
+  flex:none; margin:0; padding:calc(var(--top) + 6px) 18px 14px;
+  border-bottom:1px solid var(--stroke); background:#FFFFFF; position:static;
+}
+.cd-scroll{
+  flex:1; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; padding:14px 18px 24px;
+  scrollbar-width:thin; scrollbar-color:#C9A17A #E9E2D3;
+}
+.cd-scroll::-webkit-scrollbar{ width:4px; }
+.cd-scroll::-webkit-scrollbar-track{ background:#E9E2D3; }
+.cd-scroll::-webkit-scrollbar-thumb{ background:#C9A17A; border-radius:0; }
+.cd-scroll::-webkit-scrollbar-button{ display:none !important; width:0 !important; height:0 !important; background:transparent; }
+.cd-scroll::-webkit-scrollbar-button:start:decrement,
+.cd-scroll::-webkit-scrollbar-button:end:increment{ display:none !important; }
+.cd-top .tt{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .cd-chip{ flex:none; padding:5px 12px; border-radius:14px; font-size:11px; font-weight:800; }
 .cd-tabs{ display:flex; margin:0 -18px 14px; background:#FFFFFF; border-bottom:1px solid var(--stroke); }
 .cd-tabs button{ flex:1; padding:12px 0; border:none; border-bottom:2px solid transparent; background:none;
@@ -11,10 +26,10 @@
 .cd-h span{ display:flex; align-items:center; gap:8px; }
 .cd-h svg{ color:var(--mut); flex:none; }
 .cd-pencil{ border:none; background:none; padding:4px; color:var(--blue); cursor:pointer; display:grid; }
-.cd-pipe{ display:grid; grid-template-columns:repeat(5,1fr); gap:6px; }
-.cd-pipe i{ display:block; height:6px; border-radius:3px; background:#E5E7EB; }
-.cd-pipe-l{ display:grid; grid-template-columns:repeat(5,1fr); gap:6px; margin-top:8px; }
-.cd-pipe-l span{ font-size:10px; font-weight:700; color:var(--faint); text-align:center; }
+.cd-pipe{ display:grid; grid-template-columns:repeat(7,1fr); gap:4px; }
+.cd-pipe i{ display:block; width:100%; height:6px; border-radius:3px; background:#E5E7EB; box-sizing:border-box; }
+.cd-pipe-l{ display:grid; grid-template-columns:repeat(7,1fr); gap:4px; margin-top:8px; }
+.cd-pipe-l span{ display:block; width:100%; font-size:8px; font-weight:700; color:var(--faint); text-align:center; line-height:1.3; box-sizing:border-box; }
 .cd-pipe-l span.on{ color:var(--text); }
 .cd-kv{ display:flex; gap:12px; align-items:flex-start; padding:10px 0; }
 .cd-kv + .cd-kv{ border-top:1px solid var(--stroke); }
@@ -22,9 +37,135 @@
 .cd-kv small{ display:block; font-size:10px; font-weight:800; letter-spacing:.7px; text-transform:uppercase; color:var(--faint); }
 .cd-kv b{ display:block; margin-top:2px; font-size:14px; font-weight:800; color:var(--text); }
 .cd-kv b.good{ color:var(--green); }
-.cd-note textarea{ width:100%; border-radius:12px; }
+.cd-note-top{ display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; }
+.cd-note-label{ font-size:10.5px; font-weight:700; color:#9C9487; }
+.cd-note-icon{ color:#1E4FD6; display:flex; }
+.cd-note-box{ padding:10px 12px; border-radius:10px; background:#FAFBFC; border:1px solid var(--stroke); }
+.cd-note-box textarea{ width:100%; border:0; background:transparent; padding:0; resize:none; font:inherit; font-size:12.5px; color:#1A1F2B; outline:0; }
+.cd-note-box textarea::placeholder{ color:#9C9487; }
+
 .cd-deleg{ display:flex; align-items:center; justify-content:center; gap:8px; width:100%; margin-bottom:12px;
   padding:13px; border-radius:12px; border:1.5px solid var(--text); background:#FFFFFF; color:var(--text);
   font-size:14px; font-weight:800; cursor:pointer; font-family:inherit; }
 .cd-foot{ position:sticky; bottom:0; z-index:5; margin:16px -18px -24px; padding:12px 18px;
   background:#FFFFFF; border-top:1px solid var(--stroke); }
+
+  /* ===== Reskin "04 Customer Detail" — type badge, grid info, bottom bar ===== */
+.cd-type-block{ display:flex; flex-direction:column; align-items:flex-end; gap:4px; flex:none; }
+.cd-type-code{ font-size:10px; font-weight:700; color:#6B7280; }
+.cd-type-badge{ padding:3px 10px; border-radius:7px; font-size:9px; font-weight:700; }
+
+.cd-typepill{ display:inline-flex; align-items:center; gap:6px; margin-top:12px; padding:5px 12px; border-radius:7px; background:#EAF7EF; color:#1F8A4C; font-size:10px; font-weight:700; }
+
+.cd-rows{ display:flex; flex-direction:column; }
+.cd-rows > div{ display:flex; justify-content:space-between; align-items:center; gap:12px; padding:10px 0; }
+.cd-rows > div + div{ border-top:1px solid #F1ECDF; }
+.cd-rows small{ font-size:11px; color:#9C9487; flex:none; }
+.cd-rows b{ font-size:12.5px; font-weight:700; color:#1A1F2B; text-align:right; }
+
+.cd-bottombar{ flex:none; height:60px; background:#FFFFFF; border-top:1px solid #E9E2D3;
+  display:flex; align-items:stretch; position:static; margin:0; }
+.cd-bb-item{ flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px;
+  border:0; background:none; color:#9C9487; font:inherit; font-size:9px; font-weight:700; cursor:pointer; }
+.cd-bb-item.on{ color:#D1283F; }
+.cd-top .tt > div:first-child{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+
+.cd-pill-row{ display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
+.cd-typepill{ margin-top:0; }
+.cd-reasonpill{ display:inline-flex; align-items:center; gap:6px; padding:5px 12px; border-radius:7px; background:#DEF4F2; color:#0D9488; font-size:10px; font-weight:700; }
+
+.cd-rows b.good{ color:#1F8A4C; }
+.cd-rows b.bad{ color:#D1283F; }
+
+.cd-photo-label{ margin-top:10px; margin-bottom:6px; font-size:11px; color:#9C9487; }
+.cd-photo-chip{ display:flex; align-items:center; gap:12px; padding:10px; border-radius:12px; background:linear-gradient(135deg, #DCE7FB 0%, #EAF3E6 100%); }
+.cd-photo-icon{ flex:none; width:32px; height:42px; color:#1E4FD6; display:grid; place-items:center; }
+.cd-photo-chip div{ display:flex; flex-direction:column; gap:2px; }
+.cd-photo-chip b{ font-size:10.5px; font-weight:700; color:#374151; }
+.cd-photo-chip span{ font-size:10.5px; font-weight:700; color:#9C9487; }
+.cd-photo-chip-empty{ justify-content:center; background:#F7F5F0; color:#9C9487; font-size:11px; font-weight:700; }
+
+.cd-b2b-badge{ display:inline-block; margin-left:8px; padding:3px 8px; border-radius:6px; background:#16222B; color:#FFFFFF; font-size:9px; font-weight:700; }
+
+.cd-action-row{ display:flex; gap:10px; margin-bottom:12px; }
+.cd-deleg-split{ flex:1; margin-bottom:0; white-space:nowrap; }
+.cd-opportunity{ flex:1.3; display:flex; align-items:center; justify-content:center; gap:8px; padding:13px; border-radius:12px; border:0; background:#E2672A; color:#FFFFFF; font-size:12.5px; font-weight:700; cursor:pointer; font-family:inherit; white-space:nowrap; }
+.cd-h-outside{ margin:0 2px 8px; }
+
+.cd-top .back{ background:transparent; border:0; }
+/* Customer: tab Contact (Figma 28 Customer Contact List) */
+.cc-h{ margin:0 0 7px; font-size:10px; font-weight:700; color:#9C9487; }
+.cc-card{ padding:9px 15px 12px; box-sizing:border-box; background:#fff; border:1px solid #E9E2D3; border-radius:12px; }
+.cc-g + .cc-g{ margin-top:20px; }
+.cc-l{ margin:0 0 14px; font-size:10px; font-weight:700; line-height:12px; color:#9C9487; }
+.cc-row{ display:flex; align-items:center; gap:12px; width:100%; min-height:32px; padding:0; border:0; background:transparent; font:inherit; text-align:left; cursor:pointer; }
+.cc-av{ flex:none; width:32px; height:32px; display:grid; place-items:center; border-radius:10px; font-size:11px; font-weight:700; }
+.cc-m{ flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
+.cc-m b{ font-size:13px; line-height:17px; color:#1A1F2B; }
+.cc-m span{ font-size:11px; line-height:14px; color:#6B7280; }
+.cc-pad{ height:96px; }
+.cc-fab{ position:absolute; right:38px; bottom:90px; z-index:30; width:50px; height:50px; display:grid; place-items:center; border:0; border-radius:16px; background:#E2672A; box-shadow:0 8px 20px rgba(16,32,64,.25); cursor:pointer; }
+.cc-pill{ position:absolute; right:41px; bottom:152px; z-index:30; height:21px; padding:0 9px; border:0; border-radius:6px; background:#16222B; color:#fff; font:inherit; font-size:9px; font-weight:700; line-height:21px; cursor:pointer; }
+/* Customer: form kontak (Figma 28 Contact Form) */
+.screen.cf-page, .screen.active-react.cf-page{ background:#EDF1F6 !important; }
+.cd-scroll.cf-scroll{ padding:17px 14px 16px; background:transparent; }
+.cf-sub{ margin-top:1px; font-size:11px; font-weight:400; line-height:14px; color:#9C9487; }
+.cf-card{ margin:0 0 12px; padding:15px 17px 6px; box-sizing:border-box; background:#fff; border:1px solid #E9E2D3; border-radius:12px; }
+.cf-h{ display:flex; align-items:center; gap:8px; margin:0 0 14px; font-size:13px; font-weight:700; color:#16222B; }
+.cf-f{ margin:0 0 11px; min-width:0; }
+.cf-l{ margin:0 0 7px; font-size:12px; font-weight:700; line-height:15px; color:#374151; }
+.cf-g2{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.cf-in{ display:block; width:100%; height:40px; padding:0 12px; box-sizing:border-box; border:1px solid #E9E2D3; border-radius:10px; background:#fff; font:inherit; font-size:13px; color:#1A1F2B; outline:0; }
+.cf-in::placeholder{ color:#9C9487; }
+.cf-in:focus{ border-color:#1E4FD6; }
+textarea.cf-in{ height:56px; padding:9px 12px; line-height:17px; resize:none; }
+.cf-seg{ display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin:0 0 11px; }
+.cf-opt{ height:37px; padding:0; border:1px solid #E9E2D3; border-radius:10px; background:#fff; font:inherit; font-size:12.5px; font-weight:700; color:#6B7280; cursor:pointer; }
+.cf-opt.on{ background:#16222B; border-color:#16222B; color:#fff; }
+.cf-prim{ display:flex; align-items:center; justify-content:space-between; gap:12px; margin:0 0 12px; padding:14px 17px; box-sizing:border-box; background:#fff; border:1px solid #E9E2D3; border-radius:12px; }
+.cf-prim b{ display:block; margin:0 0 4px; font-size:13px; color:#1A1F2B; }
+.cf-prim span{ display:block; font-size:10.5px; line-height:13px; color:#9C9487; }
+.cf-sw{ flex:none; position:relative; width:42px; height:24px; padding:0; border:0; border-radius:12px; background:#E9E2D3; cursor:pointer; }
+.cf-sw i{ position:absolute; left:3px; top:3px; width:18px; height:18px; border-radius:50%; background:#fff; transition:left .15s; }
+.cf-sw.on{ background:#1F8A4C; }
+.cf-sw.on i{ left:21px; }
+.cf-pad{ height:8px; }
+.cf-bar{ flex:none; padding:13px 14px 16px; box-sizing:border-box; background:#fff; }
+.cf-save{ display:block; width:100%; height:43px; border:0; border-radius:10px; background:#D1283F; font:inherit; font-size:14px; font-weight:700; color:#fff; cursor:pointer; }
+/* Customer: detail kontak (Figma 28 Contact Detail) */
+.cdt-h{ margin:0 0 9px 2px; font-size:10.5px; font-weight:700; color:#9C9487; }
+.cdt-card{ margin:0 2px; padding:0 17px 13px; box-sizing:border-box; background:#fff; border:1px solid #B7AFA0; border-radius:12px; }
+.cdt-row{ display:flex; align-items:center; justify-content:space-between; gap:14px; min-height:38px; }
+.cdt-k{ flex:none; font-size:12px; color:#9C9487; }
+.cdt-v{ min-width:0; text-align:right; font-size:12.5px; font-weight:700; line-height:16px; color:#1A1F2B; word-break:break-word; }
+.cdt-tel{ display:inline-flex; align-items:center; gap:6px; color:#1E4FD6; text-decoration:none; }
+/* Customer: tab Ship To (Figma 28 Customer Ship To List) */
+.cs-card{ padding:20px 15px 21px; box-sizing:border-box; background:#fff; border:1px solid #E9E2D3; border-radius:12px; }
+.cs-row{ display:flex; align-items:center; gap:11px; width:100%; min-height:26px; padding:0; border:0; background:transparent; font:inherit; text-align:left; cursor:pointer; }
+.cs-row + .cs-row{ margin-top:37px; }
+.cs-no{ flex:none; width:26px; height:26px; display:grid; place-items:center; border-radius:8px; background:#EEF2FF; color:#3747B5; font-size:12px; font-weight:700; }
+.cs-m{ flex:1; min-width:0; display:flex; flex-direction:column; gap:3px; }
+.cs-m b{ font-size:12.5px; line-height:16px; color:#1A1F2B; }
+.cs-m span{ font-size:10px; line-height:13px; color:#9C9487; }
+/* Customer: form Ship To (Figma 28 Ship To Form) */
+.sf-id{ display:flex; align-items:center; gap:11px; height:48px; margin:0 0 12px; padding:0 13px; box-sizing:border-box; background:#fff; border:1px solid #D1D5DB; border-radius:10px; }
+.sf-id-m{ flex:1; display:flex; flex-direction:column; gap:1px; }
+.sf-id-m small{ font-size:9px; font-weight:700; color:#9C9487; }
+.sf-id-m b{ font-size:12px; color:#1A1F2B; }
+.sf-id-a{ font-size:9px; color:#9C9487; }
+/* Customer: detail Ship To (Figma 28 Ship To Detail) */
+.sd-card{ margin:0 2px; padding:0 17px; box-sizing:border-box; background:#fff; border:1px solid #E9E2D3; border-radius:12px; }
+.cdt-h.m{ margin-top:15px; }
+.sd-chip{ display:inline-grid; place-items:center; min-width:40px; height:18px; padding:0 5px; box-sizing:border-box; border-radius:6px; background:#F1ECDF; color:#6B5E4C; font-size:10px; font-weight:700; }
+.sd-chip.on{ background:#EAF3E6; color:#1F8A4C; }
+.sd-btn{ display:block; width:calc(100% - 4px); height:42px; margin:21px 2px 0; border:1px solid #16222B; border-radius:10px; background:#fff; font:inherit; font-size:13px; font-weight:700; color:#16222B; cursor:pointer; }
+/* Customer: menu More (Figma 28 Customer More) */
+.cm-ov{ position:absolute; left:0; right:0; top:0; bottom:49px; z-index:50; }
+.cm-card{ position:absolute; right:16px; bottom:9px; width:198px; box-sizing:border-box; padding:9px 14px 10px 9px; background:#fff; border:1px solid #F1ECDF; border-radius:12px; box-shadow:0 6px 18px rgba(22,34,43,.12); }
+.cm-h{ margin:0 0 6px; font-size:10px; font-weight:700; line-height:12px; color:#9C9487; }
+.cm-row{ display:flex; align-items:center; gap:5px; width:calc(100% - 9px); min-height:28px; margin:14px 0 0 9px; padding:0; border:0; background:transparent; font:inherit; text-align:left; cursor:pointer; }
+.cm-h + .cm-row{ margin-top:6px; }
+.cm-ic{ flex:none; width:28px; height:28px; display:grid; place-items:center; border-radius:8px; }
+.cm-t{ flex:1; min-width:0; display:flex; flex-direction:column; justify-content:center; }
+.cm-t b{ font-size:12px; line-height:15px; color:#1A1F2B; }
+.cm-t i{ font-style:normal; font-size:9px; font-weight:700; line-height:11px; color:#D1283F; }

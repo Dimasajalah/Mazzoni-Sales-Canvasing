@@ -16,12 +16,16 @@ return [
         env('FRONTEND_URL', 'http://localhost:5173'),
         'http://127.0.0.1:5173',
         'http://localhost:5173',
-        'http://192.168.2.27:5173',
         'http://localhost',        // ganti dari https://localhost
         'capacitor://localhost',
     ],
 
-    'allowed_origins_patterns' => [],
+    // Dev lokal: terima IP Wi-Fi apa pun (laptop pindah-pindah jaringan) selama portnya 5173 --
+    // jangan dipakai polanya buat production, cuma supaya `npm run dev` bisa diakses dari HP/emulator
+    // di jaringan mana pun tanpa perlu update IP manual tiap ganti Wi-Fi.
+    'allowed_origins_patterns' => [
+        '#^http://\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}:5173$#',
+    ],
 
     'allowed_headers' => ['*'],
 

@@ -1,7 +1,7 @@
 //frontend/src/pages/Promo.jsx
 import { useEffect, useState } from 'react'
 import { getCustomers, getCustomerPromoHistory, getPromos, offerPromo } from '../api'
-import { Card, Chips, Screen } from '../components/ui'
+import { Card, Chips, Screen, TopBar } from '../components/ui'
 import { useUi } from '../context/UiContext'
 import { fmtDate, listOf } from '../lib/format'
 
@@ -25,7 +25,7 @@ export default function Promo() {
       .catch((e) => showToast(e.message, { warn: true }))
     getCustomers({})
       .then((d) => setCustomers(listOf(d)))
-      .catch(() => {})
+      .catch(() => { })
   }, [filter, showToast])
 
   const offer = (promo) => {
@@ -47,7 +47,7 @@ export default function Promo() {
 
   return (
     <Screen>
-      <h1 className="title">Promo Berlaku</h1>
+      <TopBar title="Promo Berlaku" />
       <p className="sub">Penawaran aktif untuk canvassing</p>
       <Chips options={FILTERS} value={filter} onChange={setFilter} />
       {items.map((p) => (
@@ -62,7 +62,7 @@ export default function Promo() {
                 {p.description || p.m}
               </div>
               <div className="muted" style={{ fontSize: 10, marginTop: 6 }}>
-              s/d {p.end_date ? fmtDate(p.end_date) : p.v} · {p.customer_group || p.e || 'Semua'}
+                s/d {p.end_date ? fmtDate(p.end_date) : p.v} · {p.customer_group || p.e || 'Semua'}
               </div>
             </div>
           </div>

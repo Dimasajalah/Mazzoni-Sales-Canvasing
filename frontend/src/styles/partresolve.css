@@ -1,0 +1,28 @@
+/* frontend/src/styles/partresolve.css — Figma 09o Part Resolve List */
+.prl-lb{ margin:0 0 9px 2px; font-size:10.5px; font-weight:700; color:#9C9487; }
+.prl-card{ background:#fff; border:1px solid #E9E2D3; border-radius:12px; overflow:hidden; }
+.prl-row{ display:flex; align-items:center; gap:10px; width:100%; min-height:83px; padding:0 14px; box-sizing:border-box; text-align:left; background:none; border:0; border-top:1px solid #F1ECDF; font-family:inherit; cursor:pointer; }
+.prl-row:first-child{ border-top:0; }
+.prl-no{ flex:none; display:grid; place-items:center; width:26px; height:26px; border-radius:50%; background:#EEF2FF; font-size:12px; font-weight:700; color:#3747B5; }
+.prl-main{ flex:1; min-width:0; display:block; }
+.prl-part{ display:block; font-size:12.5px; font-weight:700; color:#1A1F2B; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.prl-sub{ display:block; margin-top:3px; font-size:10px; font-weight:400; color:#9C9487; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.prl-chip{ flex:none; display:inline-block; padding:2px 8px; border-radius:4px; background:#FFF7E0; font-size:9px; font-weight:700; color:#8A6D1A; }
+.prl-chip.ok{ background:#EAF7EF; color:#1F8A4C; }
+.prl-order{ display:flex; align-items:center; justify-content:center; gap:8px; width:100%; height:43px; border:0; border-radius:10px; background:#E2672A; font-family:inherit; font-size:14px; font-weight:700; color:#fff; cursor:pointer; }
+.prl-order:disabled{ background:#D6CFC0; cursor:default; }
+.prl-order{ background:#1F8A4C; }
+.qd-reg.ok{ background:#EAF3E6; border-color:#BFE3CC; color:#1F8A4C; }
+.prl-okq{ flex:none; display:grid; place-items:center; width:26px; height:26px; border-radius:6px; background:#EAF3E6; }
+.prl-ov{ position:absolute; inset:0; z-index:70; display:flex; flex-direction:column; align-items:center; justify-content:center; background:rgba(22,34,43,.55); }
+.prl-modal{ width:320px; max-width:calc(100% - 40px); box-sizing:border-box; padding:28px 22px 18px; background:#fff; border-radius:16px; text-align:center; }
+.prl-okc{ display:grid; place-items:center; width:76px; height:76px; margin:0 auto 14px; border-radius:50%; background:#EAF3E6; }
+.prl-okc i{ display:grid; place-items:center; width:54px; height:54px; border-radius:50%; background:#1F8A4C; }
+.prl-mt{ margin:0 0 8px; font-size:17px; font-weight:700; color:#16222B; }
+.prl-ms{ margin:0 0 4px; font-size:12px; font-weight:400; color:#6B5E4C; }
+.prl-nobox{ margin:14px 0 0; padding:10px 0; background:#F7F9FF; border:1px solid #D6E0FB; border-radius:10px; }
+.prl-nobox span{ display:block; font-size:9.5px; font-weight:700; color:#3747B5; }
+.prl-nobox b{ display:block; margin-top:3px; font-size:19px; font-weight:700; color:#1E4FD6; }
+.prl-tot{ display:flex; justify-content:space-between; margin:14px 0 0; font-size:11.5px; font-weight:400; color:#000; }
+.prl-view{ display:flex; align-items:center; justify-content:center; gap:10px; width:320px; max-width:calc(100% - 40px); height:45px; margin:18px 0 0; border:0; border-radius:12px; background:#1E4FD6; font-family:inherit; font-size:14px; font-weight:700; color:#fff; cursor:pointer; }
+.prl-home{ margin:14px 0 0; padding:6px 12px; border:0; background:none; font-family:inherit; font-size:12.5px; font-weight:700; color:#fff; cursor:pointer; }

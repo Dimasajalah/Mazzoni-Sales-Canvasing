@@ -34,6 +34,7 @@ class ReturnController extends Controller
             'reason' => ['nullable', 'string'],
             'condition_notes' => ['nullable', 'string'],
             'client_uuid' => ['nullable', 'uuid'],
+            'visit_id' => ['nullable', 'exists:visits,id'],
             'lines' => ['required', 'array', 'min:1'],
             'lines.*.product_id' => ['required', 'exists:products,id'],
             'lines.*.qty' => ['required', 'numeric', 'gt:0'],

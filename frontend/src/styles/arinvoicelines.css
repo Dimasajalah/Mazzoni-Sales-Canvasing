@@ -1,0 +1,25 @@
+/* frontend/src/styles/arinvoicelines.css -- halaman Invoice Lines (template "Quotation Lines" versi AR Invoice) */
+.screen:has(.arl-page) { display: flex; flex-direction: column; background: #FAF7F1; }
+.screen:has(.arl-page) > * { flex: none; }
+.screen-wrap:has(.arl-page) { background: #FAF7F1; }
+
+.arl-empty { padding: 40px 0; text-align: center; font-size: 13px; color: #9C9487; }
+.arl-retry { display: block; margin: 12px auto 0; padding: 8px 16px; border: 1px solid #E9E2D3; border-radius: 10px; background: #fff; font: inherit; font-size: 12px; font-weight: 700; color: #1E4FD6; cursor: pointer; }
+
+.arl-top { display: flex; align-items: center; gap: 10px; margin: -52px -18px 0; padding: 58px 18px 10px; background: #fff; }
+.arl-back { flex: none; width: 24px; height: 24px; margin-left: -6px; border: none; background: transparent; display: grid; place-items: center; cursor: pointer; }
+.arl-tt { flex: 1; min-width: 0; }
+.arl-t1 { font-size: 15px; font-weight: 700; line-height: 18px; color: #16222B; }
+.arl-t2 { margin-top: 2px; font-size: 11px; line-height: 14px; color: #9C9487; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.arl-list { flex: 1; display: flex; flex-direction: column; gap: 8px; margin: 12px -4px 0; padding-bottom: 14px; }
+.arl-list > * { flex: none; }
+.arl-row { width: 100%; height: 55px; box-sizing: border-box; padding: 0 15px; display: flex; align-items: center; gap: 11px; border: 1px solid #E9E2D3; border-radius: 20px; background: #fff; font: inherit; text-align: left; cursor: pointer; }
+.arl-no { flex: none; width: 22px; height: 22px; border-radius: 50%; background: #16222B; display: grid; place-items: center; font-size: 10.5px; font-weight: 700; color: #fff; }
+.arl-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.arl-pn { font-size: 12.5px; font-weight: 700; line-height: 15px; color: #1A1F2B; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.arl-ds { margin-top: 2px; font-size: 10.5px; line-height: 13px; color: #9C9487; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.arl-qty { flex: none; font-size: 11px; font-weight: 700; color: #1A1F2B; }
+.arl-ch { flex: none; }
+
+.arl-bar { position: sticky; bottom: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; margin: auto -18px -24px; padding: 14px 18px 20px; background: #fff; font-size: 13px; font-weight: 700; color: #16222B; }

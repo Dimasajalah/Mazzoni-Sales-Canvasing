@@ -19,6 +19,8 @@ const ICONS = {
   check: <path d="M5 12l5 5L20 7" />,
   camera: (<><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></>),
   clock: (<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>),
+  truck: (<><path d="M3 6h11v10H3z" /><path d="M14 10h4l3 3v3h-7z" /><circle cx="7" cy="18" r="1.6" /><circle cx="17" cy="18" r="1.6" /></>),
+  layers: (<><path d="M12 3l9 5-9 5-9-5z" /><path d="M3 13l9 5 9-5" /></>),
 }
 
 function Ic({ n, size = 22 }) {
@@ -47,20 +49,22 @@ export default function ChooseActivity() {
   const nav = useNavigate()
   const { user } = useAuth()
   const { showToast } = useUi()
-  const [visit, setVisit] = useState(loc.state?.visit || null)
+  // Tidak diisi dari loc.state.visit: data dari navigasi sebelumnya bisa basi (mis. task sudah
+  // naik tahap sejak kunjungan terakhir ke lead yang sama), dan sempat kerender sebelum data
+  // segar dari server datang -- kelihatan sebagai "kelip" konten lama lalu loncat ke yang benar.
+  const [visit, setVisit] = useState(null)
   const [elapsed, setElapsed] = useState('00:00')
 
-  // Selalu muat ulang dari server: tugas aktif berubah setelah form tugas disimpan lalu pengguna kembali ke sini.
   useEffect(() => {
     let alive = true
-    ;(async () => {
-      try {
-        const v = await getVisit(id)
-        if (alive && v) setVisit(v)
-      } catch (e) {
-        if (alive && !loc.state?.visit) showToast(e.message || 'Gagal memuat kunjungan', { warn: true })
-      }
-    })()
+      ; (async () => {
+        try {
+          const v = await getVisit(id)
+          if (alive && v) setVisit(v)
+        } catch (e) {
+          if (alive) showToast(e.message || 'Gagal memuat kunjungan', { warn: true })
+        }
+      })()
     return () => {
       alive = false
     }
@@ -84,33 +88,44 @@ export default function ChooseActivity() {
   const task = lead?.current_task || null
   const name = lead?.business_name || customer?.name || 'Customer'
   const address = lead?.address || customer?.address || ''
-  const distance = visit?.checkin_distance != null ? `${Math.round(Number(visit.checkin_distance))} m from store` : ''
+  const distance = visit?.checkin_distance != null ? `${Math.round(Number(visit.checkin_distance))} m dari lokasi terdaftar` : ''
   const visitId = visit?.id || id
+
+  const STAGE_LABEL = {
+    PROSPEK: 'Prospect', LEAD: 'Prospect', BRAND_AWARENESS: 'Brand Awareness',
+    SAMPLING: 'Sample', QUOTATION: 'Quotation', WIN: 'Win', DISTRIBUTION: 'Distribution', LOSE: 'Lose',
+  }
+  const stageLabel = lead ? STAGE_LABEL[lead.status_customer] : null
+  const subLine = lead
+    ? [stageLabel ? `${stageLabel} Pipeline` : null, lead.customer_code].filter(Boolean).join(' · ')
+    : ['Checked in', distance].filter(Boolean).join(' · ')
 
   const ordering = canOrder(user)
   const actions = (task?.actions || []).filter((a) => OPTIONS[a] && (a !== 'order' || ordering))
   const keys = task ? (actions.length ? actions : ['conclude']) : []
+  const stageKey = !lead?.status_customer || lead.status_customer === 'LEAD' ? 'PROSPEK' : lead.status_customer
+  const isProspect = Boolean(lead && task) && stageKey === 'PROSPEK'
 
   const hubState = { visitId, visit, customer, lead, distance: visit?.checkin_distance, checkedInAt: visit?.checkin_at }
   const toState =
     lead && task
       ? {
-          leadId: lead.id,
-          leadTaskId: task.id,
-          customerId: lead.customer_id ?? customer?.id ?? null,
-          customerName: lead.business_name,
-          taskSetId: lead.task_set_id ?? null,
-          taskSeq: task.seq ?? null,
-          taskClosing: task.is_closing ?? false,
-          task: {
-            name: task.name,
-            task_type: task.task_type,
-            stage: task.stage,
-            status: task.status,
-            remark: task.remark ?? null,
-            assignee: task.assignee ? { id: task.assignee.id, name: task.assignee.name } : null,
-          },
-        }
+        leadId: lead.id,
+        leadTaskId: task.id,
+        customerId: lead.customer_id ?? customer?.id ?? null,
+        customerName: lead.business_name,
+        taskSetId: lead.task_set_id ?? null,
+        taskSeq: task.seq ?? null,
+        taskClosing: task.is_closing ?? false,
+        task: {
+          name: task.name,
+          task_type: task.task_type,
+          stage: task.stage,
+          status: task.status,
+          remark: task.remark ?? null,
+          assignee: task.assignee ? { id: task.assignee.id, name: task.assignee.name } : null,
+        },
+      }
       : null
 
   const go = async (key) => {
@@ -141,10 +156,10 @@ export default function ChooseActivity() {
         </button>
         <div className="tt" style={{ flex: 1, minWidth: 0 }}>
           <div>{name}</div>
-          <div className="tt-sub">{['Checked in', distance].filter(Boolean).join(' · ')}</div>
+          <div className="tt-sub">{subLine}</div>
         </div>
         <span className="ca-chip">
-          <Ic n="clock" size={14} />
+          <Ic n="clock" size={12} />
           {elapsed}
         </span>
       </div>
@@ -153,63 +168,94 @@ export default function ChooseActivity() {
         <div className="loading-center">Memuat…</div>
       ) : (
         <>
-          <div className="ca-hero">
-            <div
-              className="ca-hero-top"
-              style={
-                visit.checkin_photo_url
-                  ? { backgroundImage: `linear-gradient(rgba(23,32,43,.3), rgba(23,32,43,.3)), url(${visit.checkin_photo_url})` }
-                  : undefined
-              }
-            >
-              {visit.checkin_photo_url ? null : <Ic n="camera" size={26} />}
-            </div>
-            <div className="ca-hero-body">
-              <div className="ca-name">{name}</div>
-              {address ? <div className="ca-addr">{address}</div> : null}
+          <div className="ca-checkin-banner">
+            <span className="ca-checkin-ic">
+              <Ic n="check" size={16} />
+            </span>
+            <div>
+              <div className="ca-checkin-t">Check-in Berhasil</div>
+              <div className="ca-checkin-s">
+                {[distance, visit.checkin_photo_url ? 'foto toko tersimpan' : null].filter(Boolean).join(' · ')}
+              </div>
             </div>
           </div>
 
-          <h2 className="ca-h">Choose Activity</h2>
-          <p className="ca-sub">How would you like to continue this visit?</p>
+          {lead && task ? (
+            <div className="ca-journey-note">
+              <span className="ca-journey-note-t">Mau ngapain di kunjungan ini?</span>
+              <p>
+                Customer ini punya <strong>Journey yang masih jalan</strong> ({isProspect ? 'Prospect' : task.name}) pilih lanjutin
+                Journey, atau tetep bisa kunjungan biasa kalau tujuannya cuma order/bayar/retur.
+              </p>
+            </div>
+          ) : null}
 
-          {keys.length === 0 ? (
-            <div className="ca-empty">Tidak ada tugas aktif untuk kunjungan ini.</div>
+          {isProspect ? (
+            <>
+              <button type="button" className="ca-opt slim" onClick={() => nav(`/visit-mode/${visitId}`, { state: hubState })}>
+                <span className="ca-ic blue">
+                  <Ic n="truck" />
+                </span>
+                <span>
+                  <div className="ca-t">Canvassing</div>
+                </span>
+              </button>
+              <button type="button" className="ca-opt slim hot" onClick={() => nav(`/leads/${lead.id}/task`)}>
+                <span className="ca-ic violet">
+                  <Ic n="layers" />
+                </span>
+                <span>
+                  <div className="ca-t">Continue Sales Journey</div>
+                </span>
+                <span className="ca-chev">›</span>
+              </button>
+            </>
           ) : (
-            keys.map((k, i) => {
-              const o = OPTIONS[k]
-              return (
-                <button key={k} type="button" className={`ca-opt${i === 0 ? ' hot' : ''}`} onClick={() => go(k)}>
-                  <span className={`ca-ic ${o.tone}`}>
-                    <Ic n={o.icon} />
+            <>
+              {keys.length === 0 ? (
+                <div className="ca-empty">Tidak ada tugas aktif untuk kunjungan ini.</div>
+              ) : (
+                <>
+                  {keys.map((k, i) => {
+                    const o = OPTIONS[k]
+                    return (
+                      <button key={k} type="button" className={`ca-opt${i === 0 ? ' hot' : ''}`} onClick={() => go(k)}>
+                        <span className={`ca-ic ${o.tone}`}>
+                          <Ic n={o.icon} />
+                        </span>
+                        <span>
+                          <div className="ca-t">{o.title}</div>
+                          <div className="ca-s">{k === 'conclude' && task?.name ? `${task.name} — ${o.sub}` : o.sub}</div>
+                        </span>
+                        <span className="ca-chev">›</span>
+                      </button>
+                    )
+                  })}
+                </>
+              )}
+
+              {lead ? (
+                <button type="button" className="ca-opt" onClick={() => go('promo')}>
+                  <span className={`ca-ic ${OPTIONS.promo.tone}`}>
+                    <Ic n={OPTIONS.promo.icon} />
                   </span>
                   <span>
-                    <div className="ca-t">{o.title}</div>
-                    <div className="ca-s">{k === 'conclude' && task?.name ? `${task.name} — ${o.sub}` : o.sub}</div>
+                    <div className="ca-t">{OPTIONS.promo.title}</div>
+                    <div className="ca-s">{OPTIONS.promo.sub}</div>
                   </span>
                   <span className="ca-chev">›</span>
                 </button>
-              )
-            })
+              ) : null}
+
+              <button type="button" className="ca-end" onClick={() => nav(`/visit-mode/${visitId}`, { state: hubState })}>
+                Selesaikan Kunjungan (Checkout)
+              </button>
+            </>
           )}
 
-          {lead ? (
-            <button type="button" className="ca-opt" onClick={() => go('promo')}>
-              <span className={`ca-ic ${OPTIONS.promo.tone}`}>
-                <Ic n={OPTIONS.promo.icon} />
-              </span>
-              <span>
-                <div className="ca-t">{OPTIONS.promo.title}</div>
-                <div className="ca-s">{OPTIONS.promo.sub}</div>
-              </span>
-              <span className="ca-chev">›</span>
-            </button>
-          ) : null}
-
-          <p className="ca-note">Check-in &amp; store photo have been recorded for today's visit.</p>
-          <button type="button" className="ca-end" onClick={() => nav(`/visit-mode/${visitId}`, { state: hubState })}>
-            Finish visit (Check-out)
-          </button>
+          <div className="ca-note-bar">
+            <p className="ca-note">Tap salah satu kartu di atas untuk lanjut</p>
+          </div>
         </>
       )}
     </Screen>

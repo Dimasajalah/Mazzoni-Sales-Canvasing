@@ -23,12 +23,17 @@ class StagingPettyCashDashboardSource implements PettyCashDashboardSource
 
     public function summary(string $salesId, string $month): ?array
     {
+        if (! in_array(mb_strtolower($salesId), $this->deskUsers(), true)) {
+            return null; // E-01: Sales ID tidak terdaftar di UD02_BMT_SalesCashDesk (versi staging)
+        }
+
         $seedIssue = $month === self::SEED_MONTH ? 1670000 : 0;
         $seedReceipt = $month === self::SEED_MONTH ? 7500000 : 0;
         $recordedIssue = $this->issuesForMonth($salesId, $month)->sum('cash_amount');
 
         return [
             'cash_desk' => 'UJI MJU',
+            'cash_desk_name' => 'UJI MJU - Rizky Pratama', // FDD B10: Nama Lengkap Sales sesuai User ID
             'balance' => self::SEED_BALANCE - $recordedIssue, // saldo berjalan: contoh dikurangi yang sudah dicatat
             'total_issue' => $seedIssue + $recordedIssue,
             'total_receipt' => $seedReceipt,
@@ -40,7 +45,7 @@ class StagingPettyCashDashboardSource implements PettyCashDashboardSource
         $seed = $month === self::SEED_MONTH ? $this->seedCategoryTotals() : [];
         $recorded = $this->issuesForMonth($salesId, $month)
             ->groupBy('operation_type')
-            ->map(fn ($rows) => ['doc_count' => $rows->count(), 'total' => $rows->sum('cash_amount')]);
+            ->map(fn($rows) => ['doc_count' => $rows->count(), 'total' => $rows->sum('cash_amount')]);
 
         return collect(self::CATEGORY_DEFS)->map(function ($def, $opType) use ($seed, $recorded) {
             $docCount = ($seed[$opType]['doc_count'] ?? 0) + ($recorded[$opType]['doc_count'] ?? 0);
@@ -60,15 +65,20 @@ class StagingPettyCashDashboardSource implements PettyCashDashboardSource
     public function documents(string $salesId, string $month, string $direction, ?string $operationType = null): array
     {
         if ($direction === 'receipt') {
-            return $month === self::SEED_MONTH
-                ? [['creation_date' => '2026-10-01', 'cash_document' => 'CD-0004', 'legal_number' => 'CR-0004', 'amount' => 7500000]]
-                : [];
+            // Persis data contoh di Figma (CD-0001..CD-0004) — sengaja tanpa filter bulan dulu,
+            // lihat catatan FDD Bab 5.2 soal data contoh yang lintas bulan.
+            return [
+                ['creation_date' => '2026-10-01', 'cash_document' => 'CD-0004', 'legal_number' => 'CR-0004', 'amount' => 7500000],
+                ['creation_date' => '2026-09-29', 'cash_document' => 'CD-0003', 'legal_number' => 'CR-0003', 'amount' => 3500000],
+                ['creation_date' => '2026-09-22', 'cash_document' => 'CD-0002', 'legal_number' => 'CR-0002', 'amount' => 4000000],
+                ['creation_date' => '2026-09-15', 'cash_document' => 'CD-0001', 'legal_number' => 'CR-0001', 'amount' => 5000000],
+            ];
         }
 
         $seed = $month === self::SEED_MONTH ? $this->seedDocs($operationType) : [];
         $recorded = $this->issuesForMonth($salesId, $month)
-            ->when($operationType, fn ($q) => $q->where('operation_type', $operationType))
-            ->map(fn (CashAdvanceStagingIssue $i) => [
+            ->when($operationType, fn($q) => $q->where('operation_type', $operationType))
+            ->map(fn(CashAdvanceStagingIssue $i) => [
                 'creation_date' => $i->creation_date->toDateString(),
                 'cash_document' => $i->cashDocumentNumber(),
                 'legal_number' => null,
@@ -76,9 +86,14 @@ class StagingPettyCashDashboardSource implements PettyCashDashboardSource
             ])->all();
 
         $all = array_merge($seed, $recorded);
-        usort($all, fn ($a, $b) => $b['creation_date'] <=> $a['creation_date']);
+        usort($all, fn($a, $b) => $b['creation_date'] <=> $a['creation_date']);
 
         return $all;
+    }
+
+    public function document(string $salesId, string $cashDocument): ?array
+    {
+        return null; // detail dokumen hanya tersedia dari sumber Epicor (DATA_SOURCE=epicor)
     }
 
     private function issuesForMonth(string $salesId, string $month)
@@ -107,18 +122,24 @@ class StagingPettyCashDashboardSource implements PettyCashDashboardSource
     {
         $docs = [
             'Biaya Hotel Sales' => [
-                ['creation_date' => '2026-10-15', 'cash_document' => 'CD-0002', 'legal_number' => null, 'amount' => 800000],
-                ['creation_date' => '2026-10-05', 'cash_document' => 'CD-0001', 'legal_number' => null, 'amount' => 369000],
+                ['creation_date' => '2026-10-15', 'cash_document' => 'CD-0002', 'legal_number' => 'CR-0002', 'amount' => 800000],
+                ['creation_date' => '2026-10-05', 'cash_document' => 'CD-0001', 'legal_number' => 'CR-0001', 'amount' => 369000],
             ],
             'Biaya BBM Sales' => [
-                ['creation_date' => '2026-10-15', 'cash_document' => 'CD-0004', 'legal_number' => null, 'amount' => 150000],
-                ['creation_date' => '2026-10-05', 'cash_document' => 'CD-0003', 'legal_number' => null, 'amount' => 100000],
+                ['creation_date' => '2026-10-15', 'cash_document' => 'CD-0004', 'legal_number' => 'CR-0004', 'amount' => 150000],
+                ['creation_date' => '2026-10-05', 'cash_document' => 'CD-0003', 'legal_number' => 'CR-0003', 'amount' => 100000],
             ],
-            'Biaya Makan Minum Sales' => [['creation_date' => '2026-10-15', 'cash_document' => 'CD-0005', 'legal_number' => null, 'amount' => 180000]],
-            'Biaya Tol Sales' => [['creation_date' => '2026-10-15', 'cash_document' => 'CD-0006', 'legal_number' => null, 'amount' => 46000]],
-            'Biaya Parkir Sales' => [['creation_date' => '2026-10-15', 'cash_document' => 'CD-0007', 'legal_number' => null, 'amount' => 25000]],
+            'Biaya Makan Minum Sales' => [['creation_date' => '2026-10-15', 'cash_document' => 'CD-0005', 'legal_number' => 'CR-0005', 'amount' => 180000]],
+            'Biaya Tol Sales' => [['creation_date' => '2026-10-15', 'cash_document' => 'CD-0006', 'legal_number' => 'CR-0006', 'amount' => 46000]],
+            'Biaya Parkir Sales' => [['creation_date' => '2026-10-15', 'cash_document' => 'CD-0007', 'legal_number' => 'CR-0007', 'amount' => 25000]],
         ];
 
         return $operationType ? ($docs[$operationType] ?? []) : array_merge(...array_values($docs));
+    }
+
+    /** @return string[] Sales ID (huruf kecil) yang dianggap punya Petty Cash Desk di versi staging. */
+    private function deskUsers(): array
+    {
+        return array_map('mb_strtolower', (array) config('cash_advance.staging_desk_users', []));
     }
 }

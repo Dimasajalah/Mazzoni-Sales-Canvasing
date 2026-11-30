@@ -1,0 +1,24 @@
+/* frontend/src/styles/arinvoicelinedetail.css -- halaman Detail Line invoice (template "Line 1"); memakai .ard-card/.ard-row dari arinvoicedetail.css */
+.screen:has(.arld-page) { display: flex; flex-direction: column; background: #FAF7F1; }
+.screen:has(.arld-page) > * { flex: none; }
+.screen-wrap:has(.arld-page) { background: #FAF7F1; }
+
+.arld-empty { padding: 40px 0; text-align: center; font-size: 13px; color: #9C9487; }
+.arld-retry { display: block; margin: 12px auto 0; padding: 8px 16px; border: 1px solid #E9E2D3; border-radius: 10px; background: #fff; font: inherit; font-size: 12px; font-weight: 700; color: #1E4FD6; cursor: pointer; }
+
+.arld-top { display: flex; align-items: center; gap: 10px; margin: -52px -18px 0; padding: 58px 18px 12px; background: #fff; }
+.arld-back { flex: none; width: 24px; height: 24px; margin-left: -6px; border: none; background: transparent; display: grid; place-items: center; cursor: pointer; }
+.arld-t1 { font-size: 16px; font-weight: 700; line-height: 20px; color: #16222B; }
+
+.arld-body { display: flex; flex-direction: column; gap: 10px; margin: 7px -4px 0; padding-bottom: 20px; }
+.arld-body > * { flex: none; }
+.arld-lbl { margin-bottom: -2px; font-size: 11px; font-weight: 700; line-height: 13px; color: #16222B; }
+
+.arld-line { padding: 10px 13px 16px; }
+.arld-so { font-size: 9.5px; font-weight: 700; line-height: 12px; color: #1E4FD6; }
+.arld-nm { margin-top: 1px; font-size: 13px; font-weight: 700; line-height: 16px; color: #16222B; }
+.arld-sub { margin-top: 2px; font-size: 10px; line-height: 13px; color: #8A8F9C; }
+.arld-hr { height: 1px; margin: 9px 0 3px; background: #E6E8EE; }
+.arld-r { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; font-size: 10.5px; line-height: 13px; }
+.arld-tot { display: flex; justify-content: space-between; align-items: center; margin-top: 6px; font-size: 11px; font-weight: 700; line-height: 14px; color: #16222B; }
+.arld-tot span:last-child { font-size: 12px; }

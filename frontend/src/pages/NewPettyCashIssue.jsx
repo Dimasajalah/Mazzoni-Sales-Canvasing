@@ -1,7 +1,7 @@
 // frontend/src/pages/NewPettyCashIssue.jsx
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { createCashAdvanceIssue, getCashAdvanceSummary, retryCashAdvanceAttachments, searchCustomersForPicker } from '../api'
+import { createCashAdvanceIssue, getCashAdvanceCategories, getCashAdvanceSummary, getNextCashDocument, retryCashAdvanceAttachments, searchCustomersForPicker } from '../api'
 import { ApiError } from '../api/client'
 import { Screen, TopBar } from '../components/ui'
 import { useDebounce } from '../hooks/useDebounce'
@@ -9,23 +9,26 @@ import { useUi } from '../context/UiContext'
 import { fmtIdr } from '../lib/money'
 import '../styles/cashadvance.css'
 
-const CATEGORY_LIST = [
-  { operation_type: 'Biaya Hotel Sales', display_name: 'Hotel', icon: '🏨' },
-  { operation_type: 'Biaya BBM Sales', display_name: 'Bensin', icon: '⛽' },
-  { operation_type: 'Biaya Makan Minum Sales', display_name: 'Makan & Minum', icon: '🍽️' },
-  { operation_type: 'Biaya Tol Sales', display_name: 'Tol', icon: '🚗' },
-  { operation_type: 'Biaya Parkir Sales', display_name: 'Parkir', icon: '🅿️' },
-  { operation_type: 'Biaya Lain-lain Sales', display_name: 'Lain-lain', icon: '🏷️' },
-]
+// Sama dengan CATEGORY_ICON di PettyCashCategoryDetail.jsx, tapi keyed by icon slug (field "icon" dari API)
+const ICON_BY_SLUG = {
+  hotel: { bg: '#C9A227', path: <path d="M3 18v-7a2 2 0 012-2h5a2 2 0 012 2v2M3 18v2M3 18h18v2M14 11h5a2 2 0 012 2v5" /> },
+  fuel: { bg: '#E2672A', path: <path d="M4 21V6a1 1 0 011-1h5a1 1 0 011 1v15M4 21h8M15 10h2.5a1.5 1.5 0 011.5 1.5V17a1.5 1.5 0 003 0v-5l-2-2" /> },
+  food: { bg: '#1F8A4C', path: <path d="M6 3v6a2 2 0 002 2 2 2 0 002-2V3M8 11v10M17 3c-1.5 0-3 1.5-3 4v3h2v8" /> },
+  toll: { bg: '#1E4FD6', path: (<><path d="M3 13l1.5-5h11L17 13M3 13h14M3 13v5h14v-5" /><circle cx="6.5" cy="18" r="1.2" /><circle cx="14.5" cy="18" r="1.2" /></>) },
+  parking: { bg: '#7C3AED', path: (<><rect x="5" y="3" width="14" height="18" rx="2" /><path d="M9 16V7h3a2.5 2.5 0 010 5H9" /></>) },
+  other: { bg: '#6B7280', path: (<><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="1.3" fill="white" /></>) },
+}
 
 export default function NewPettyCashIssue() {
   const { state } = useLocation()
   const nav = useNavigate()
   const { showToast } = useUi()
   const fileInputRef = useRef(null)
-  const now = new Date()
+  const [now] = useState(() => new Date())
 
   const [opType, setOpType] = useState(state?.operationType || '')
+  const [categoryList, setCategoryList] = useState([])
+  const [cashDocumentPreview, setCashDocumentPreview] = useState(null)
   const [amount, setAmount] = useState('')
   const [customer, setCustomer] = useState(null)
   const [note, setNote] = useState('')
@@ -35,8 +38,7 @@ export default function NewPettyCashIssue() {
   const [saving, setSaving] = useState(false)
   const [leaveConfirm, setLeaveConfirm] = useState(false)
 
-  // E-09: dokumen sudah tersimpan di Epicor, tinggal foto yang perlu diunggah ulang
-  const [issueResult, setIssueResult] = useState(null) // {id, cash_document, ...}
+  const [issueResult, setIssueResult] = useState(null)
   const [failedNames, setFailedNames] = useState([])
   const [retrying, setRetrying] = useState(false)
 
@@ -46,22 +48,68 @@ export default function NewPettyCashIssue() {
       .catch(() => setBalance(null))
   }, [])
 
-  function addPhotos(fileList) {
+  useEffect(() => {
+    getCashAdvanceCategories(`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`)
+      .then((list) => setCategoryList(list || []))
+      .catch(() => setCategoryList([]))
+  }, [])
+
+  useEffect(() => {
+    getNextCashDocument()
+      .then((d) => setCashDocumentPreview(d?.cash_document || null))
+      .catch(() => setCashDocumentPreview(null))
+  }, [])
+
+  function compressPhoto(file) {
+    return new Promise((resolve) => {
+      const img = new Image()
+      const url = URL.createObjectURL(file)
+      img.onload = () => {
+        const maxSide = 1600
+        let { width, height } = img
+        if (width > maxSide || height > maxSide) {
+          if (width >= height) { height = Math.round((height * maxSide) / width); width = maxSide }
+          else { width = Math.round((width * maxSide) / height); height = maxSide }
+        }
+        const canvas = document.createElement('canvas')
+        canvas.width = width
+        canvas.height = height
+        canvas.getContext('2d').drawImage(img, 0, 0, width, height)
+        canvas.toBlob((blob) => {
+          URL.revokeObjectURL(url)
+          if (!blob) { resolve(file); return }
+          resolve(new File([blob], file.name.replace(/\.\w+$/, '.jpg'), { type: 'image/jpeg' }))
+        }, 'image/jpeg', 0.82)
+      }
+      img.onerror = () => { URL.revokeObjectURL(url); resolve(file) }
+      img.src = url
+    })
+  }
+
+  async function addPhotos(fileList) {
     const incoming = Array.from(fileList)
-    if (photos.length + incoming.length > 3) setErrors((e) => ({ ...e, photos: 'Maksimal 3 foto bukti.' })) // E-11
-    setPhotos((prev) => [...prev, ...incoming].slice(0, 3))
+    if (photos.length + incoming.length > 3) setErrors((e) => ({ ...e, photos: 'Maksimal 3 foto bukti.' }))
+    const room = Math.max(0, 3 - photos.length)
+    const compressed = await Promise.all(incoming.slice(0, room).map(compressPhoto))
+    setPhotos((prev) => [...prev, ...compressed].slice(0, 3))
   }
 
   function validate() {
     const e = {}
-    if (!opType) e.opType = 'Pilih kategori pengeluaran.' // E-03
+    if (!opType) e.opType = 'Pilih kategori pengeluaran.'
     const n = Number(amount)
-    if (!amount || n <= 0) e.amount = 'Nominal harus lebih dari Rp 0.' // E-04
-    else if (balance != null && n > balance) e.amount = 'Nominal melebihi saldo Cash Advance.' // E-05
-    if (!note.trim()) e.note = 'Keterangan wajib diisi.' // E-06
-    if (photos.length === 0) e.photos = 'Lampirkan minimal 1 foto bukti.' // E-07
+    if (!amount || n <= 0) e.amount = 'Nominal harus lebih dari Rp 0.'
+    else if (balance != null && n > balance) e.amount = 'Nominal melebihi saldo Cash Advance.'
+    if (!note.trim()) e.note = 'Keterangan wajib diisi.'
+    else if (fullCommentLength() > 1000) e.note = 'Keterangan maksimal 1.000 karakter.'
+    if (photos.length === 0) e.photos = 'Lampirkan minimal 1 foto bukti.'
     setErrors(e)
     return Object.keys(e).length === 0
+  }
+
+  function fullCommentLength() {
+    const suffix = customer ? `\nCustomer: ${customer.id} - ${customer.name}` : ''
+    return (note + suffix).length
   }
 
   async function handleSave() {
@@ -69,7 +117,7 @@ export default function NewPettyCashIssue() {
     setSaving(true)
     setErrors((e) => ({ ...e, submit: undefined }))
     try {
-      const category = CATEGORY_LIST.find((c) => c.operation_type === opType)
+      const category = categoryList.find((c) => c.operation_type === opType)
       const form = new FormData()
       form.append('operation_type', opType)
       form.append('display_name', category?.display_name || '')
@@ -81,7 +129,6 @@ export default function NewPettyCashIssue() {
       const result = await createCashAdvanceIssue(form)
 
       if (result.attachment_failures?.length) {
-        // E-09: dokumen tersimpan, sebagian/semua foto gagal diunggah — tetap di halaman ini untuk Coba Lagi
         setIssueResult(result)
         setFailedNames(result.attachment_failures)
         showToast(`Pengeluaran ${result.cash_document} tersimpan, tetapi foto bukti gagal diunggah.`, { warn: true })
@@ -91,13 +138,11 @@ export default function NewPettyCashIssue() {
       }
     } catch (err) {
       if (err instanceof ApiError && err.status === 0) {
-        // E-10: koneksi putus saat Simpan — dokumen mungkin sudah terbentuk di Epicor (backend sudah cek duplikat),
-        // jadi cukup biarkan Sales ketuk Simpan lagi.
         setErrors((e) => ({ ...e, submit: 'Koneksi terputus. Periksa koneksi lalu ketuk Simpan lagi.' }))
       } else if (err instanceof ApiError && err.data?.errors?.code === 'E-05') {
         setErrors((e) => ({ ...e, amount: err.message }))
       } else {
-        setErrors((e) => ({ ...e, submit: err.message || 'Pengeluaran gagal disimpan.' })) // E-08
+        setErrors((e) => ({ ...e, submit: err.message || 'Pengeluaran gagal disimpan.' }))
       }
     } finally {
       setSaving(false)
@@ -133,11 +178,10 @@ export default function NewPettyCashIssue() {
     nav(-1)
   }
 
-  // --- Layar retry E-09: dokumen sudah ada, form asli tidak ditampilkan lagi supaya tidak submit dobel ---
   if (issueResult) {
     const failedFiles = photos.filter((p) => failedNames.includes(p.name))
     return (
-      <Screen>
+      <Screen className="ca-cat-page">
         <TopBar title="Catat Pengeluaran" onBack={() => nav('/cash-advance')} />
         <div className="ca-retry-panel">
           <p className="ca-retry-title">
@@ -153,7 +197,6 @@ export default function NewPettyCashIssue() {
           <button className="ca-btn-primary" disabled={retrying} onClick={handleRetryAttachments}>
             {retrying ? 'Mengunggah…' : 'Coba Lagi'}
           </button>
-          {/* Bukan dari FDD — tambahan saya supaya Sales tidak terjebak di layar ini. Hapus kalau tidak diinginkan. */}
           <button type="button" className="ca-btn-outline" onClick={() => nav('/cash-advance')}>
             Lanjut Nanti
           </button>
@@ -162,58 +205,105 @@ export default function NewPettyCashIssue() {
     )
   }
 
+  const selectedCat = categoryList.find((c) => c.operation_type === opType)
+  const selectedIcon = selectedCat ? (ICON_BY_SLUG[selectedCat.icon] || ICON_BY_SLUG.other) : null
+
   return (
-    <Screen>
+    <Screen className="ca-cat-page">
       <TopBar title="Catat Pengeluaran" onBack={handleBack} />
 
-      <div className="ca-form">
-        <Field label="Tanggal" badge="AUTO">
-          {now.toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' })}, {now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}
-        </Field>
-        <Field label="Cash Document" badge="AUTO">—</Field>
+      <div className="ca-form-card">
+        <div className="ca-f-date-row">
+          <svg width="14" height="12" viewBox="0 0 24 24" fill="none" stroke="#1E4FD6" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" />
+          </svg>
+          <span>{now.toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' })}, {now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}</span>
+          <span className="ca-badge-auto ca-badge-auto-inline">AUTO</span>
+        </div>
 
-        <Field label="Kategori *" error={errors.opType}>
-          <select value={opType} onChange={(e) => setOpType(e.target.value)}>
+        <span className="ca-f-label">Cash Document</span>
+        <div className="ca-f-filled-box">
+          <span>{cashDocumentPreview || '—'}</span>
+          <span className="ca-badge-auto ca-badge-auto-corner">AUTO</span>
+        </div>
+
+        <span className="ca-f-label">Kategori *</span>
+        <div className="ca-f-select-wrap">
+          {selectedIcon && (
+            <span className="ca-f-select-ic" style={{ background: selectedIcon.bg }}>
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                {selectedIcon.path}
+              </svg>
+            </span>
+          )}
+          <select className={`ca-f-select${selectedIcon ? ' has-icon' : ''}`} value={opType} onChange={(e) => setOpType(e.target.value)}>
             <option value="">Pilih kategori</option>
-            {CATEGORY_LIST.map((c) => <option key={c.operation_type} value={c.operation_type}>{c.icon} {c.display_name}</option>)}
+            {categoryList.map((c) => <option key={c.operation_type} value={c.operation_type}>{c.display_name}</option>)}
           </select>
-        </Field>
+          <svg className="ca-f-select-chev" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#9CA3AF" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M6 9l6 6 6-6" />
+          </svg>
+        </div>
+        {errors.opType && <p className="ca-error-text">{errors.opType}</p>}
 
-        <Field label="Nominal *" error={errors.amount}>
-          <div className="ca-amount-input">
-            <span>Rp</span>
-            <input type="text" inputMode="numeric" value={amount ? Number(amount).toLocaleString('id-ID') : ''}
-              onChange={(e) => setAmount(e.target.value.replace(/\D/g, '').slice(0, 12))} />
+        <span className="ca-f-label">Nominal *</span>
+        <div className="ca-f-amount-box">
+          <span>Rp</span>
+          <input type="text" inputMode="numeric" value={amount ? Number(amount).toLocaleString('id-ID') : ''}
+            onChange={(e) => setAmount(e.target.value.replace(/\D/g, '').slice(0, 12))} />
+        </div>
+        {errors.amount && <p className="ca-error-text">{errors.amount}</p>}
+
+        <span className="ca-f-label">Customer (opsional)</span>
+        <CustomerPicker value={customer} onChange={setCustomer} />
+
+        <span className="ca-f-label">Keterangan *</span>
+        <textarea className="ca-f-textarea" rows={3} value={note} onChange={(e) => setNote(e.target.value)} />
+        {errors.note && <p className="ca-error-text">{errors.note}</p>}
+
+        <div className="ca-f-label-row">
+          <span className="ca-f-label">Lampiran Bukti (Foto) *</span>
+          {photos.length > 0 && (
+            <span className="ca-f-photo-count">
+              <svg width="10" height="7" viewBox="0 0 24 24" fill="none" stroke="#1F8A4C" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12l5 5L20 6" /></svg>
+              {photos.length} foto
+            </span>
+          )}
+        </div>
+        <div className="ca-f-photo-row">
+          {photos.map((p, i) => (
+            <div key={i} className="ca-photo-thumb ca-f-photo-thumb">
+              <img src={URL.createObjectURL(p)} alt={p.name} />
+              <button onClick={() => setPhotos((prev) => prev.filter((_, idx) => idx !== i))}>×</button>
+            </div>
+          ))}
+          <div className="ca-f-photo-actions">
+            <button type="button" className="ca-f-photo-btn primary" onClick={() => fileInputRef.current.click()}>
+              <svg width="14" height="12" viewBox="0 0 24 24" fill="none" stroke="#1E4FD6" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M4 7h3l2-3h6l2 3h3a1 1 0 011 1v11a1 1 0 01-1 1H4a1 1 0 01-1-1V8a1 1 0 011-1z" /><circle cx="12" cy="13" r="3.5" />
+              </svg>
+              Ambil Foto Lagi
+            </button>
+            <button type="button" className="ca-f-photo-btn" onClick={() => fileInputRef.current.click()}>
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#6B7280" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <rect x="3" y="3" width="18" height="18" rx="2" /><circle cx="8.5" cy="8.5" r="1.5" /><path d="M21 15l-5-5L5 21" />
+              </svg>
+              Pilih dari Galeri
+            </button>
           </div>
-        </Field>
+        </div>
+        <input ref={fileInputRef} type="file" accept="image/jpeg,image/png" capture="environment" multiple hidden onChange={(e) => { addPhotos(e.target.files); e.target.value = '' }} />
+        {errors.photos && <p className="ca-error-text">{errors.photos}</p>}
+      </div>
 
-        <Field label="Customer (opsional)">
-          <CustomerPicker value={customer} onChange={setCustomer} />
-        </Field>
+      {errors.submit && <p className="ca-error-text" style={{ textAlign: 'center' }}>{errors.submit}</p>}
 
-        <Field label="Keterangan *" error={errors.note}>
-          <textarea rows={3} value={note} onChange={(e) => setNote(e.target.value)} />
-        </Field>
-
-        <Field label="Lampiran Bukti (Foto) *" error={errors.photos} hint={photos.length > 0 ? `✓ ${photos.length} foto` : null}>
-          <div className="ca-photos">
-            {photos.map((p, i) => (
-              <div key={i} className="ca-photo-thumb">
-                <img src={URL.createObjectURL(p)} alt={p.name} />
-                <button onClick={() => setPhotos((prev) => prev.filter((_, idx) => idx !== i))}>×</button>
-              </div>
-            ))}
-          </div>
-          <input ref={fileInputRef} type="file" accept="image/jpeg,image/png" capture="environment" multiple hidden onChange={(e) => addPhotos(e.target.files)} />
-          <button type="button" className="ca-btn-outline" onClick={() => fileInputRef.current.click()}>📷 Ambil Foto Lagi</button>
-          <button type="button" className="ca-btn-outline" onClick={() => fileInputRef.current.click()}>🖼️ Pilih dari Galeri</button>
-        </Field>
-
-        {errors.submit && <p className="ca-error-text">{errors.submit}</p>}
-
-        <button className="ca-btn-primary" disabled={saving} onClick={handleSave}>{saving ? 'Menyimpan…' : 'Simpan'}</button>
-
-        <p className="ca-balance-hint">
+      <div className="ca-bottom-bar">
+        <button className="ca-f-submit" disabled={saving} onClick={handleSave}>{saving ? 'Menyimpan…' : 'Simpan'}</button>
+        <p className="ca-f-balance-hint">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#1E4FD6" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <circle cx="12" cy="12" r="10" /><path d="M12 8v5M12 16h.01" />
+          </svg>
           {amount ? <>Saldo berkurang <strong>{fmtIdr(Number(amount))}</strong> dari {fmtIdr(balance ?? 0)}</> : <>Saldo {fmtIdr(balance ?? 0)}</>}
         </p>
       </div>
@@ -231,26 +321,25 @@ export default function NewPettyCashIssue() {
   )
 }
 
-function Field({ label, badge, error, hint, children }) {
-  return (
-    <div className="ca-field">
-      <label>{label} {badge && <span className="ca-badge-auto">{badge}</span>} {hint && <span className="ca-hint">{hint}</span>}</label>
-      {children}
-      {error && <p className="ca-error-text">{error}</p>}
-    </div>
-  )
-}
-
 function CustomerPicker({ value, onChange }) {
   const [q, setQ] = useState('')
   const [open, setOpen] = useState(false)
   const [results, setResults] = useState([])
+  const [loaded, setLoaded] = useState(false)
+  const focusedRef = useRef(false)
   const debounced = useDebounce(q, 350)
 
   useEffect(() => {
-    if (!debounced || debounced.length < 2) { setResults([]); return }
+    if (debounced.length > 0 && debounced.length < 2) return // sedang mengetik huruf ke-1, tunggu
     let alive = true
-    searchCustomersForPicker(debounced).then((data) => { if (alive) { setResults(data || []); setOpen(true) } }).catch(() => alive && setResults([]))
+    searchCustomersForPicker(debounced)
+      .then((data) => {
+        if (!alive) return
+        setResults(data || [])
+        setLoaded(true)
+        if (focusedRef.current) setOpen(true) // kolom masih fokus saat data datang -> langsung tampilkan
+      })
+      .catch(() => alive && setResults([]))
     return () => { alive = false }
   }, [debounced])
 
@@ -266,12 +355,12 @@ function CustomerPicker({ value, onChange }) {
 
   return (
     <div style={{ position: 'relative' }}>
-      <input placeholder="Cari customer…" value={q}
+      <input className="ca-f-customer-input" placeholder="Cari customer…" value={q}
         onChange={(e) => setQ(e.target.value)}
-        onFocus={() => results.length && setOpen(true)}
-        onBlur={() => setTimeout(() => setOpen(false), 180)} />
+        onFocus={() => { focusedRef.current = true; if (loaded) setOpen(true) }}
+        onBlur={() => { focusedRef.current = false; setTimeout(() => setOpen(false), 180) }} />
       {open && results.length > 0 && (
-        <div className="search-results">
+        <div className="search-results ca-f-customer-results">
           {results.map((c) => (
             <div key={c.id} className="sr-item" role="button" tabIndex={0}
               onMouseDown={() => { onChange(c); setQ(''); setOpen(false) }}>

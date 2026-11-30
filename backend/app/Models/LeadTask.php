@@ -4,6 +4,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /** Tugas nyata milik lead, hasil generate dari TaskTemplate. */
@@ -18,6 +19,8 @@ class LeadTask extends Model
         'is_closing', 'mandatory', 'actions', 'assigned_to', 'due_date', 'status',
         'pct_complete', 'conclusion', 'reason_code', 'task_status', 'remark', 'completed_at',
     ];
+
+    protected $appends = ['required_role'];
 
     protected function casts(): array
     {
@@ -62,6 +65,12 @@ class LeadTask extends Model
     public function assignee(): BelongsTo
     {
         return $this->belongsTo(User::class, 'assigned_to');
+    }
+    /** Peran yang dibutuhkan, dibaca dari template (lead_tasks hanya menyimpan task_template_id). */
+    protected function requiredRole(): Attribute
+    {
+        // Nilai di task didahulukan (mis. Pengiriman Sample = RnD), kalau kosong ikut template.
+        return Attribute::get(fn ($value) => $value ?: $this->template?->required_role);
     }
 
     public function isOpen(): bool

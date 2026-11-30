@@ -35,6 +35,11 @@ class PettyCashIssueService
         return $this->storeAttachments($issueId, $photos);
     }
 
+    public function previewDocumentNumber(User $user): ?string
+    {
+        return $this->writer($user->id)->previewDocumentNumber($this->salesId($user));
+    }
+
     private function storeAttachments(int|string $issueId, array $photos): array
     {
         $stored = [];
@@ -50,7 +55,16 @@ class PettyCashIssueService
         }
 
         if ($stored) {
-            $this->writer()->attach($issueId, $stored);
+            try {
+                $this->writer()->attach($issueId, $stored);
+            } catch (\Throwable) {
+                // Dokumen Cash Issue sudah tersimpan di Epicor (create() berhasil) -- kegagalan upload foto
+                // TIDAK BOLEH membuat seluruh simpan dianggap gagal (E-08), karena itu bisa memicu Sales
+                // coba Simpan lagi dan membuat dokumen duplikat di Epicor. Perlakukan sebagai E-09.
+                foreach ($stored as $s) {
+                    $failed[] = $s['original_name'];
+                }
+            }
         }
 
         return $failed;

@@ -17,8 +17,7 @@ class ARController extends Controller
     public function __construct(
         private readonly ARService $arService,
         private readonly PaymentService $paymentService
-    ) {
-    }
+    ) {}
 
     public function aging(Request $request): JsonResponse
     {
@@ -64,8 +63,13 @@ class ARController extends Controller
 
     public function payments(Request $request): JsonResponse
     {
+        $filters = $request->only(['customer_id', 'invoice_id']);
+        if ($request->user()->role === 'sales') {
+            $filters['owner_id'] = $request->user()->id;
+        }
+
         return ApiResponse::success(
-            $this->paymentService->list($request->only(['customer_id', 'invoice_id']), (int) $request->get('per_page', 20))
+            $this->paymentService->list($filters, (int) $request->get('per_page', 20))
         );
     }
 
@@ -78,8 +82,16 @@ class ARController extends Controller
             'method' => ['required', 'string'],
             'reference' => ['nullable', 'string'],
             'payment_date' => ['nullable', 'date'],
+            'proof' => ['nullable', 'image', 'max:8192'],
             'notes' => ['nullable', 'string'],
+            'proof' => ['nullable', 'image', 'max:8192'],
+            'visit_id' => ['nullable', 'exists:visits,id'],
         ]);
+
+        if ($request->hasFile('proof')) {
+            $data['proof_path'] = $request->file('proof')->store('payments', 'public');
+        }
+        unset($data['proof']);
 
         // Sales hanya boleh mencatat pembayaran untuk invoice customer miliknya.
         if (! Aging::canAccess(Invoice::with('customer')->find($data['invoice_id']), $request->user())) {

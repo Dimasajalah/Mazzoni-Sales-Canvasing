@@ -1,0 +1,77 @@
+/* frontend/src/styles/arpayment.css -- halaman Form Pembayaran AR (template "16 AR Payment Form") */
+.screen:has(.arp-page) { display: flex; flex-direction: column; background: #EDF1F6; }
+.screen:has(.arp-page) > * { flex: none; }
+.screen-wrap:has(.arp-page) { background: #EDF1F6; }
+
+.arp-empty { padding: 40px 0; text-align: center; font-size: 13px; color: #9C9487; }
+.arp-retry { display: block; margin: 12px auto 0; padding: 8px 16px; border: 1px solid #E9E2D3; border-radius: 10px; background: #fff; font: inherit; font-size: 12px; font-weight: 700; color: #1E4FD6; cursor: pointer; }
+
+.arp-top { display: flex; align-items: center; gap: 10px; margin: -52px -18px 0; padding: 58px 18px 10px; background: #fff; }
+.arp-back { flex: none; width: 24px; height: 24px; margin-left: -6px; border: none; background: transparent; display: grid; place-items: center; cursor: pointer; }
+.arp-t1 { font-size: 15px; font-weight: 700; line-height: 18px; color: #16222B; }
+
+.arp-body { flex: none; display: flex; flex-direction: column; gap: 15px; margin: 22px -10px 18px; padding: 14px 20px 20px; border-radius: 14px; border: 1px solid #E9E2D3; background: #fff; }
+.arp-body > * { flex: none; }
+
+.arp-date { height: 31px; box-sizing: border-box; padding: 0 12px; display: flex; align-items: center; gap: 8px; border-radius: 10px; border: 1px solid #DCE6FA; background: #F5F8FF; }
+.arp-dt { flex: 1; min-width: 0; font-size: 11.5px; font-weight: 700; color: #1A1F2B; white-space: nowrap; }
+.arp-lbl.arp-lrow { display: flex; align-items: center; justify-content: space-between; font-size: 10.5px; line-height: 13px; margin-bottom: 7px; }
+.arp-auto.s { height: 12.4px; padding: 0 6px; font-size: 7.5px; }
+.arp-doc2 { height: 40px; box-sizing: border-box; padding: 0 15px 0 13px; display: flex; align-items: center; justify-content: space-between; border-radius: 10px; border: 1px solid #1E4FD6; background: #fff; }
+.arp-doc2 b { font-size: 14px; font-weight: 700; color: #1A1F2B; }
+.arp-auto { flex: none; height: 14.5px; padding: 0 7px; display: flex; align-items: center; border-radius: 4px; background: #F1ECDF; font-size: 8px; font-weight: 700; color: #6B5B45; }
+
+.arp-lbl { font-size: 10px; font-weight: 700; line-height: 12px; letter-spacing: 0; color: #9C9487; }
+.arp-lbl.s { font-size: 9.5px; }
+.arp-body > div > .arp-lbl:first-child:not(.arp-lrow) { font-size: 10.5px; line-height: 13px; margin-bottom: 8px; }
+
+.arp-sel { height: 32px; box-sizing: border-box; padding: 0 12px; display: flex; align-items: center; gap: 8px; border-radius: 10px; border: 1px solid #1E4FD6; background: #fff; font-size: 12px; font-weight: 700; color: #1A1F2B; }
+.arp-sel span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.arp-chev { flex: none; }
+
+.arp-card { border-radius: 12px; border: 1px solid #E9E2D3; background: #fff; }
+.arp-inv { padding: 11px 14px 6px; }
+.arp-inv .arp-lbl { margin-bottom: 3px; }
+.arp-info { padding: 13px 14px 24px; }
+.arp-h { margin-bottom: 13px; font-size: 11.5px; font-weight: 700; line-height: 14px; color: #16222B; }
+.arp-info .arp-lbl { margin-top: 10px; margin-bottom: 4px; padding-left: 2px; }
+.arp-info .arp-h + .arp-lbl { margin-top: 0; }
+
+.arp-fld { display: flex; align-items: center; gap: 8px; box-sizing: border-box; border-radius: 10px; padding: 0 12px; font-size: 12px; color: #1A1F2B; }
+.arp-fld b { flex: 1; min-width: 0; font-weight: 700; }
+.arp-fld.grey { height: 33px; border: 1px solid #E3E8EE; background: #F4F6F8; font-size: 13px; }
+.arp-fld.cust { height: 41px; font-size: 11px; gap: 5px; }
+.arp-fld.ro { height: 37px; padding-left: 15px; border: 1px solid #E5E7EB; background: #F9FAFB; font-weight: 700; color: #6B7280; }
+.arp-fld.white { height: 37px; padding: 0 15px; border: 1px solid #E5E7EB; background: #fff; }
+.arp-av { flex: none; width: 24px; height: 24px; border-radius: 6px; background: #FEECEE; display: grid; place-items: center; font-size: 8.5px; font-weight: 700; color: #D1283F; }
+.arp-ok { flex: none; margin-right: -1px; }
+
+.arp-nom { height: 39px; box-sizing: border-box; padding: 0 15px; display: flex; align-items: center; gap: 8px; border-radius: 10px; border: 1px solid #1E4FD6; background: #fff; cursor: text; }
+.arp-rp { flex: none; font-size: 12.5px; font-weight: 600; color: #6B7280; }
+.arp-nom input { flex: 1; min-width: 0; width: 100%; margin: 0; padding: 0; border: 0; outline: 0; box-shadow: none; border-radius: 0; background: transparent; -webkit-appearance: none; appearance: none; font: inherit; font-size: 14px; font-weight: 700; color: #1A1F2B; }
+
+.arp-lbl.photo { margin-top: 18px; display: flex; align-items: center; justify-content: space-between; }
+.arp-cnt { display: flex; align-items: center; gap: 4px; font-size: 9.5px; font-weight: 700; color: #1F8A4C; }
+
+.arp-ph { display: flex; gap: 8px; }
+.arp-th { position: relative; flex: none; width: 53px; height: 68px; overflow: hidden; border-radius: 8px; background: #F3EEE3; }
+.arp-th img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.arp-doc { position: absolute; left: 11px; top: 14px; width: 31px; height: 26px; box-sizing: border-box; border: 1px solid #DCD3C2; background: #fff; }
+.arp-doc i { position: absolute; left: 3px; height: 2px; background: #E2DACB; }
+.arp-doc i:nth-child(1) { top: 4px; width: 11px; height: 3px; background: #CFC6B2; }
+.arp-doc i:nth-child(2) { top: 11px; width: 25px; }
+.arp-doc i:nth-child(3) { top: 16px; width: 16px; }
+.arp-cap { position: absolute; left: 0; right: 0; bottom: 0; height: 15px; padding: 0 4px; box-sizing: border-box; display: flex; align-items: center; background: #3B4650; font-size: 7px; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.arp-pb { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.arp-pb button { height: 33px; box-sizing: border-box; padding: 0 11px; display: flex; align-items: center; gap: 12px; border-radius: 10px; font: inherit; font-size: 11px; font-weight: 700; cursor: pointer; }
+.arp-b1 { border: 1px solid #1E4FD6; background: #F5F8FF; color: #1E4FD6; }
+.arp-b2 { border: 1px solid #E5E7EB; background: #fff; color: #6B7280; }
+
+.arp-lbl.cm { margin-top: 9px; }
+.arp-ta { display: block; width: 100%; height: 73px; box-sizing: border-box; margin-top: 6px; padding: 11px 12px; resize: none; border: 1px solid #E5E7EB; border-radius: 10px; outline: 0; background: #fff; font: inherit; font-size: 11.5px; color: #1A1F2B; }
+.arp-ta::placeholder { color: #B5BAC6; opacity: 1; }
+.arp-ta:focus, .arp-nom:focus-within { border-color: #1E4FD6; }
+
+.arp-bar { position: sticky; bottom: 0; z-index: 5; margin: auto -18px -24px; padding: 15px 14px 20px; background: #fff; }
+.arp-save { width: 100%; height: 43px; border: none; border-radius: 12px; background: #1E4FD6; font: inherit; font-size: 14px; font-weight: 700; color: #fff; cursor: pointer; }
+.arp-save:disabled { opacity: .6; cursor: default; }

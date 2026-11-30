@@ -40,7 +40,7 @@ class ReturnService
 
     public function find(int $id): ?ReturnRequest
     {
-        return ReturnRequest::with(['customer', 'salesperson', 'lines.product', 'attachments', 'statusHistories'])->find($id);
+        return ReturnRequest::with(['customer', 'salesperson', 'lines.product', 'attachments', 'statusHistories', 'trackerEvents'])->find($id);
     }
 
     public function create(array $data, array $lines, User $user, array $files = []): ReturnRequest
@@ -62,6 +62,7 @@ class ReturnService
                 'condition_notes' => $data['condition_notes'] ?? null,
                 'status' => $data['status'] ?? 'SUBMITTED',
                 'client_uuid' => $data['client_uuid'] ?? (string) Str::uuid(),
+                'visit_id' => $data['visit_id'] ?? null,
             ]);
 
             foreach ($lines as $line) {
@@ -80,8 +81,15 @@ class ReturnService
                 'notes' => 'Return submitted',
             ]);
 
-            foreach ($files as $file) {
-                $this->storeAttachment($return, $file);
+            if (! empty($data['visit_id'])) {
+                $items = $lines[0] ?? null;
+                \App\Models\VisitActivity::create([
+                    'visit_id' => $data['visit_id'],
+                    'user_id' => $user->id,
+                    'activity_type' => 'RETURN',
+                    'notes' => $data['reason'] ?? null,
+                    'meta' => ['return_number' => $return->return_number, 'qty' => $items['qty'] ?? null],
+                ]);
             }
 
             $this->auditLogService->log($user->id, 'return.create', ReturnRequest::class, $return->id, null, $return->toArray());

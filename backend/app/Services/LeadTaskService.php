@@ -6,8 +6,10 @@ namespace App\Services;
 use App\Models\Lead;
 use App\Models\LeadActivity;
 use App\Models\LeadTask;
+use App\Models\Quote;
 use App\Models\TaskTemplate;
 use App\Models\User;
+use App\Services\Epicor\EpicorTaskService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -52,9 +54,7 @@ class LeadTaskService
         'quote' => Lead::STATUS_QUOTATION,
     ];
 
-    public function __construct(private readonly AuditLogService $auditLogService)
-    {
-    }
+    public function __construct(private readonly AuditLogService $auditLogService) {}
 
     public function spawnFirstTask(Lead $lead, User $actor): ?LeadTask
     {
@@ -117,8 +117,12 @@ class LeadTaskService
             return $finished;
         }
 
+        if ($conclusion === 'WIN' && ! empty($data['create_order'])) {
+            $this->assertPartsRegistered($lead);
+        }
+
         return DB::transaction(function () use ($task, $lead, $conclusion, $actor, $data) {
-            $this->finishTask($task, $conclusion, $data['remark'] ?? null, $data['reason_code'] ?? null, $data['task_status'] ?? null);
+            $this->finishTask($task, $conclusion, $data['remark'] ?? null, $data['reason_code'] ?? null, $data['task_status'] ?? null, null, (bool) ($data['create_order'] ?? false), $data['sales_rep_code'] ?? null);
             if ($conclusion === 'WIN') {
                 app(QuoteService::class)->ensureDraftForLead($lead, $actor);
             }
@@ -173,21 +177,21 @@ class LeadTaskService
                     'activity_type' => 'STAGE_CHANGE',
                     'from_stage' => $fromStage,
                     'to_stage' => $lead->fresh()->stage,
-                    'notes' => 'Lanjut ke tugas: '.$template->name,
-                    ]);
-                    }
-                });
-        
-                // Nomor penawaran terbit saat tugas pertama dikerjakan (idempotent) — sama seperti
-                // conclude() manual. Sebelum perbaikan ini, lead yang maju lewat form Brand/Sample (poin
-                // 12) tidak pernah dapat Quote otomatis, jadi tombol "Penawaran" selalu mengira belum ada
-                // penawaran sama sekali dan membuka form kosong baru, bukan penawaran lead itu.
-                if ($conclusion === 'NEXT') {
-                    app(QuoteService::class)->ensureDraftForLead($lead->fresh(), $actor);
-                }
+                    'notes' => 'Lanjut ke tugas: ' . $template->name,
+                ]);
             }
-        
-            /** Dipakai saat order dibuat dari lead: prospek otomatis WIN. */
+        });
+
+        // Nomor penawaran terbit saat tugas pertama dikerjakan (idempotent) — sama seperti
+        // conclude() manual. Sebelum perbaikan ini, lead yang maju lewat form Brand/Sample (poin
+        // 12) tidak pernah dapat Quote otomatis, jadi tombol "Penawaran" selalu mengira belum ada
+        // penawaran sama sekali dan membuka form kosong baru, bukan penawaran lead itu.
+        if ($conclusion === 'NEXT') {
+            app(QuoteService::class)->ensureDraftForLead($lead->fresh(), $actor);
+        }
+    }
+
+    /** Dipakai saat order dibuat dari lead: prospek otomatis WIN. */
     public function markWon(Lead $lead, User $actor, string $note = 'Order dibuat dari prospek'): void
     {
         if ($lead->win_loss === 'WIN') {
@@ -229,9 +233,9 @@ class LeadTaskService
     {
         return LeadTask::query()->when(
             $user->role === 'sales',
-            fn ($q) => $q->where(function ($w) use ($user) {
+            fn($q) => $q->where(function ($w) use ($user) {
                 $w->where('assigned_to', $user->id)
-                    ->orWhereHas('lead', fn ($l) => $l->where('salesperson_id', $user->id));
+                    ->orWhereHas('lead', fn($l) => $l->where('salesperson_id', $user->id));
             })
         );
     }
@@ -249,7 +253,7 @@ class LeadTaskService
     public function pipelineCounts(User $user): array
     {
         $counts = Lead::query()
-            ->when($user->role === 'sales', fn ($q) => $q->where('salesperson_id', $user->id))
+            ->when($user->role === 'sales', fn($q) => $q->where('salesperson_id', $user->id))
             ->selectRaw('status_customer, count(*) as total')
             ->groupBy('status_customer')
             ->pluck('total', 'status_customer');
@@ -289,7 +293,7 @@ class LeadTaskService
         }
 
         DB::transaction(function () use ($task, $lead, $template, $actor, $data) {
-            $this->finishTask($task, 'NEXT', $data['remark'] ?? null, $data['reason_code'] ?? null, $data['task_status'] ?? null);
+            $this->finishTask($task, 'NEXT', $data['remark'] ?? null, $data['reason_code'] ?? null, $data['task_status'] ?? null, $template);
 
             $next = $this->createFromTemplate(
                 $lead,
@@ -308,7 +312,7 @@ class LeadTaskService
                     'activity_type' => 'STAGE_CHANGE',
                     'from_stage' => $fromStage,
                     'to_stage' => $lead->fresh()->stage,
-                    'notes' => 'Lanjut ke tugas: '.$template->name,
+                    'notes' => 'Lanjut ke tugas: ' . $template->name,
                 ]);
             }
 
@@ -318,8 +322,10 @@ class LeadTaskService
         return $task->fresh();
     }
 
-    private function finishTask(LeadTask $task, string $conclusion, ?string $remark, ?string $reasonCode = null, ?string $taskStatus = null): void
+    private function finishTask(LeadTask $task, string $conclusion, ?string $remark, ?string $reasonCode = null, ?string $taskStatus = null, ?TaskTemplate $nextTemplate = null, bool $createOrder = false, ?string $salesRepCode = null): void
     {
+        // FDD 4.4 B09: Task diselesaikan di Epicor dulu; bila gagal, penyimpanan lokal ikut dibatalkan.
+        app(EpicorTaskService::class)->completeForLeadTask($task, $conclusion, $reasonCode, $taskStatus, $remark, $nextTemplate?->code, $createOrder, $salesRepCode);
         $task->update([
             'status' => LeadTask::DONE,
             'conclusion' => $conclusion,
@@ -329,6 +335,22 @@ class LeadTaskService
             'completed_at' => now(),
             'remark' => $remark ?: $task->remark,
         ]);
+    }
+
+    
+    /** FDD 4.9 B07/B08: Order tidak dibuat bila ada Quote Line dengan Part yang belum terdaftar di Epicor. */
+    private function assertPartsRegistered(Lead $lead): void
+    {
+        $quote = Quote::where('lead_id', $lead->id)->latest('id')->first();
+        $bad = $quote
+            ? $quote->lines()->with('product')->get()->filter(fn($l) => $l->product && ! $l->product->epicor_part_num)
+            : collect();
+
+        if ($bad->isNotEmpty()) {
+            throw ValidationException::withMessages([
+                'create_order' => ['Order belum bisa dibuat, Part belum terdaftar: ' . $bad->map(fn($l) => $l->product->part_num)->unique()->implode(', ') . '.'],
+            ]);
+        }
     }
 
     private function closeLead(Lead $lead, string $result, User $actor, ?string $note): void
@@ -358,6 +380,6 @@ class LeadTaskService
             'notes' => $note,
         ]);
 
-        $this->auditLogService->log($actor->id, 'lead.'.strtolower($result), Lead::class, $lead->id, null, $lead->fresh()->toArray());
+        $this->auditLogService->log($actor->id, 'lead.' . strtolower($result), Lead::class, $lead->id, null, $lead->fresh()->toArray());
     }
 }

@@ -1,6 +1,7 @@
 // frontend/src/pages/Login.jsx
 import { useRef, useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
+import { getApiBase, setApiBase } from '../api/client'
 import { useAuth } from '../context/AuthContext'
 import { useUi } from '../context/UiContext'
 import { Screen } from '../components/ui'
@@ -21,6 +22,8 @@ export default function Login() {
   const [showPw, setShowPw] = useState(false)
   const [step, setStep] = useState('form') // 'form' | 'locating' | 'located'
   const submittingRef = useRef(false)
+  const [showServerModal, setShowServerModal] = useState(false)
+  const [serverInput, setServerInput] = useState(() => getApiBase())
 
   if (!booting && isAuthenticated && !submittingRef.current) return <Navigate to="/home" replace />
 
@@ -119,8 +122,48 @@ export default function Login() {
         <div className="login-foot">
           <p>v1.0.0 · PT Mazzoni Java Utama © 2026</p>
           <p className="login-credit">Created by<br />Bima Maju Teknologi</p>
+          <button
+            type="button"
+            className="login-server-btn"
+            disabled={step !== 'form'}
+            onClick={() => { setServerInput(getApiBase()); setShowServerModal(true) }}
+          >
+            Pengaturan Server
+          </button>
         </div>
       </form>
+
+      {showServerModal && (
+        <div className="login-overlay-card login-server-card">
+          <strong>Alamat Server</strong>
+          <span style={{ marginBottom: 10 }}>Contoh: http://192.168.2.27:8000/api/v1</span>
+          <input
+            type="text"
+            className="login-server-input"
+            value={serverInput}
+            onChange={(e) => setServerInput(e.target.value)}
+            placeholder="http://192.168.2.27:8000/api/v1"
+            autoCapitalize="none"
+            autoCorrect="off"
+          />
+          <div className="login-server-actions">
+            <button type="button" className="login-server-cancel" onClick={() => setShowServerModal(false)}>
+              Batal
+            </button>
+            <button
+              type="button"
+              className="login-server-save"
+              onClick={() => {
+                setApiBase(serverInput)
+                showToast('Alamat server disimpan, memuat ulang…')
+                setTimeout(() => window.location.reload(), 600)
+              }}
+            >
+              Simpan &amp; Muat Ulang
+            </button>
+          </div>
+        </div>
+      )}
 
       {step !== 'form' && (
         <div className="login-overlay-card">

@@ -1,5 +1,5 @@
 <?php
-
+//backend/app/Models/Product.php
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;

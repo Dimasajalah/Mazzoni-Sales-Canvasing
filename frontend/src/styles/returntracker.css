@@ -1,0 +1,17 @@
+/* frontend/src/styles/returntracker.css -- halaman Tracker RMA (template "35 Return Tracker"); memakai dasar returnform.css */
+.rtt-card { padding: 16px 16px 18px; }
+.rtt-step { position: relative; display: flex; align-items: flex-start; gap: 12px; padding-bottom: 16px; }
+.rtt-step:last-child { padding-bottom: 0; }
+.rtt-step:not(:last-child)::after { content: ''; position: absolute; left: 12px; top: 28px; bottom: 2px; width: 2px; background: #E9E2D3; }
+.rtt-dot { flex: none; width: 26px; height: 26px; border-radius: 50%; background: #1F8A4C; display: grid; place-items: center; }
+.rtt-dot.active { background: #1E4FD6; }
+.rtt-tx { flex: 1; min-width: 0; }
+.rtt-t { font-size: 12.5px; font-weight: 700; line-height: 17px; color: #1A1F2B; margin-top: -1px; }
+.rtt-d { font-size: 10px; line-height: 12px; color: #9C9487; }
+.rtt-d.active { font-weight: 700; color: #1E4FD6; }
+
+.rtt-det { padding: 14px 15px 13px; }
+.rtt-dh { margin-bottom: 11px; font-size: 10px; font-weight: 700; color: #9C9487; }
+.rtt-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 12px; }
+.rtt-l { font-size: 9px; color: #9C9487; }
+.rtt-v { margin-top: 1px; font-size: 11.5px; font-weight: 700; color: #1A1F2B; }

@@ -11,7 +11,7 @@ class QuoteLine extends Model
     protected $fillable = [
         'quote_id', 'product_id', 'description', 'qty_kg', 'packaging_id', 'gramasi_gr', 'qty_pcs',
         'uom', 'unit_price', 'disc_percent', 'strata_percent',
-        'disc1_percent', 'disc2_percent', 'disc3_percent', 'disc4_percent', 'line_total',
+        'disc1_percent', 'disc2_percent', 'disc3_percent', 'disc4_percent', 'line_total', 'notes', 'prod_code',
     ];
 
     protected function casts(): array
@@ -28,6 +28,9 @@ class QuoteLine extends Model
             'disc3_percent' => 'decimal:2',
             'disc4_percent' => 'decimal:2',
             'line_total' => 'decimal:2',
+            'epicor_ext_price' => 'decimal:2',
+            'epicor_less_discount' => 'decimal:2',
+            'epicor_total_price' => 'decimal:2',
         ];
     }
 

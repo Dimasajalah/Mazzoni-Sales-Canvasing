@@ -1,0 +1,50 @@
+/* frontend/src/styles/arinvoicedetail.css -- halaman Detail AR Invoice (template "AR Invoice Customer Detail") */
+.screen:has(.ard-page) { display: flex; flex-direction: column; background: #F4F5F8; }
+.screen:has(.ard-page) > * { flex: none; }
+.screen-wrap:has(.ard-page) { background: #F4F5F8; }
+
+.ard-empty { padding: 40px 0; text-align: center; font-size: 13px; color: #8A8F9C; }
+.ard-retry { display: block; margin: 12px auto 0; padding: 8px 16px; border: 1px solid #E6E8EE; border-radius: 10px; background: #fff; font: inherit; font-size: 12px; font-weight: 700; color: #1E4FD6; cursor: pointer; }
+
+.ard-top { display: flex; align-items: center; gap: 10px; margin: -52px -18px 0; padding: 58px 18px 8px; background: #fff; border-bottom: 1px solid #E6E8EE; }
+.ard-back { flex: none; width: 24px; height: 24px; margin-left: -6px; border: none; background: transparent; display: grid; place-items: center; cursor: pointer; }
+.ard-tt { flex: 1; min-width: 0; }
+.ard-t1 { font-size: 16px; font-weight: 700; line-height: 19px; color: #16222B; }
+.ard-t2 { margin-top: 1px; font-size: 10.5px; line-height: 13px; color: #8A8F9C; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ard-pill { flex: none; height: 20px; padding: 0 10px; display: flex; align-items: center; border-radius: 6px; background: #DDF1F0; font-size: 10px; font-weight: 700; color: #0E7C78; }
+
+.ard-body { flex: 1; display: flex; flex-direction: column; gap: 13px; margin: 12px -4px 0; padding-bottom: 42px; }
+.ard-body > * { flex: none; }
+
+.ard-bal { position: relative; height: 61px; box-sizing: border-box; padding: 12px 13px 0; border-radius: 12px; border: 1px solid #E6E8EE; background: #fff; display: flex; justify-content: space-between; }
+.ard-bl { font-size: 9.5px; font-weight: 700; line-height: 12px; color: #8A8F9C; }
+.ard-bv { margin-top: 2px; font-size: 20px; font-weight: 700; line-height: 24px; color: #16222B; }
+.ard-bv.red { color: #D1283F; }
+.ard-days { width: 61px; height: 41px; margin-top: 1px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 8px; background: #FDE3E6; }
+.ard-dl { font-size: 8.5px; font-weight: 700; line-height: 10px; color: #D1283F; }
+.ard-dv { margin-top: 2px; font-size: 15px; font-weight: 700; line-height: 18px; color: #D1283F; }
+
+.ard-case { margin: -4px 0 -3px; padding: 7px 9px 9px; border-radius: 12px; border: 1px solid #CDB8F7; background: #F6F1FF; }
+.ard-ci { height: 63px; box-sizing: border-box; padding: 8px 10px 0; border-radius: 8px; background: #fff; }
+.ard-ch { display: flex; align-items: center; justify-content: space-between; }
+.ard-cn { font-size: 12.5px; font-weight: 700; line-height: 15px; color: #16222B; }
+.ard-cs { height: 14px; padding: 0 7px; display: flex; align-items: center; border-radius: 4px; background: #E7F5EC; font-size: 8.5px; font-weight: 700; color: #1F8A4C; }
+.ard-ct { margin-top: 3px; font-size: 10.5px; line-height: 13px; color: #4B5262; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ard-co { margin-top: 2px; font-size: 9.5px; line-height: 12px; color: #8A8F9C; }
+.ard-cb { width: 100%; height: 34px; margin-top: 0; border: none; border-radius: 8px; background: #6D3FD1; font: inherit; font-size: 11.5px; font-weight: 700; color: #fff; cursor: pointer; }
+.ard-ci + .ard-cb { margin-top: 0; }
+.ard-case .ard-cb { display: block; margin-top: 0; }
+
+.ard-card { padding: 10px 13px 8px; border-radius: 12px; border: 1px solid #E6E8EE; background: #fff; }
+.ard-h { margin-bottom: 2px; font-size: 11px; font-weight: 700; line-height: 14px; color: #16222B; }
+.ard-row { display: flex; justify-content: space-between; gap: 14px; padding: 5px 0; font-size: 10.5px; line-height: 13px; }
+.ard-row.top { align-items: flex-start; }
+.ard-l { flex: none; color: #8A8F9C; }
+.ard-v { min-width: 0; text-align: right; font-weight: 700; color: #16222B; }
+.ard-row.top .ard-v { max-width: 232px; }
+.ard-v.red { color: #D1283F; }
+.ard-lines { position: relative; height: 44px; margin: -2px 2px 0; border: none; border-radius: 12px; background: #1E4FD6; font: inherit; font-size: 13.5px; font-weight: 700; color: #fff; cursor: pointer; }
+.ard-lines .ard-lc { position: absolute; right: 17px; top: 14px; }
+
+.ard-bar { position: sticky; bottom: 0; z-index: 5; margin: auto -18px -24px; padding: 10px 14px 18px; background: #fff; border-top: 1px solid #E6E8EE; }
+.ard-cat { width: 100%; height: 40px; display: flex; align-items: center; justify-content: center; gap: 8px; border: none; border-radius: 12px; background: #E2672A; font: inherit; font-size: 14px; font-weight: 700; color: #fff; cursor: pointer; }

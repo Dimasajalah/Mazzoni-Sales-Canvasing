@@ -190,6 +190,7 @@ class SalesAchievementService
             'last' => [
                 'period' => $last,
                 'actual' => $lastRow ? (float) $lastRow->actual : null,
+                'target' => $lastRow ? (float) $lastRow->target : null,
             ],
         ];
     }

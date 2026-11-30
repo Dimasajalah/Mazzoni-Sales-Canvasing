@@ -7,14 +7,13 @@ use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Log;
+use App\Services\CashAdvance\PettyCashDocsCashAdvanceSource;
 use Illuminate\Support\Facades\Schema;
 
 /** Membuat pemberitahuan uang muka dari dokumen Cash Issue (Impress Fund Cash Advance) yang baru. */
 class CashAdvanceSyncService
 {
-    public function __construct(private readonly ?CashAdvanceSource $source = null)
-    {
-    }
+    public function __construct(private readonly ?CashAdvanceSource $source = null) {}
 
     /**
      * @return array{fetched:int, created:int, duplicate:int, old:int, no_recipient:int, invalid:int, unmatched:array<string,int>}
@@ -55,6 +54,16 @@ class CashAdvanceSyncService
             }
 
             try {
+                $cashDocument = 'CD-'.str_pad((string) ($row['reference_num'] ?? ''), 4, '0', STR_PAD_LEFT);
+
+                \App\Models\Notification::create([
+                    'user_id' => $user->id,
+                    'title' => 'Cash Advance',
+                    'body' => "Receipt {$cashDocument} · Rp ".number_format((float) $row['amount'], 0, ',', '.'),
+                    'type' => 'cash_advance',
+                    'data' => ['route' => '/cash-advance?tab=receipt', 'doc_key' => $row['doc_key']], // FDD 4.3-B01: buka Gambar 4.5 (tab Pemasukan)
+                ]);
+
                 CashAdvanceNotification::create([
                     'doc_key' => $row['doc_key'],
                     'user_id' => $user->id,
@@ -97,7 +106,9 @@ class CashAdvanceSyncService
             return $this->source;
         }
 
-        return config('cash_advance.source') === 'epicor' ? new EpicorCashAdvanceSource() : new StagingCashAdvanceSource();
+        return config('cash_advance.source') === 'epicor'
+            ? app(PettyCashDocsCashAdvanceSource::class)
+            : new StagingCashAdvanceSource();
     }
 
     /** Mencocokkan Mobile App User ID dengan pengguna: kolom pertama (menurut config) yang ada dan cocok menang. */
@@ -110,7 +121,7 @@ class CashAdvanceSyncService
                 continue;
             }
 
-            $query = User::whereRaw('LOWER('.$column.') = ?', [$needle]);
+            $query = User::whereRaw('LOWER(' . $column . ') = ?', [$needle]);
             if (Schema::hasColumn('users', 'active')) {
                 $query->where('active', true);
             }

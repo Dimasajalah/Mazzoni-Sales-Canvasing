@@ -1,0 +1,85 @@
+/* frontend/src/styles/arinvoice.css -- halaman AR Invoice (template "20 Menu Part On hand" = daftar invoice piutang) */
+.screen:has(.ari-page) { display: flex; flex-direction: column; background: #fff; }
+.screen:has(.ari-page) > * { flex: none; }
+.screen-wrap:has(.ari-page) { background: #fff; }
+
+.ari-empty { padding: 40px 0; text-align: center; font-size: 13px; color: #8A8F9C; }
+.ari-retry { display: block; margin: 12px auto 0; padding: 8px 16px; border: 1px solid #E6E8EE; border-radius: 10px; background: #fff; font: inherit; font-size: 12px; font-weight: 700; color: #1E4FD6; cursor: pointer; }
+
+.ari-sum { margin-top: 6px; padding: 12px 13px 10px; border-radius: 14px; background: #1F8F84; border: 1px solid #FBE3C8; box-shadow: 5px 4px 4px rgba(0, 0, 0, .25); }
+.ari-sl { font-size: 9.5px; font-weight: 700; color: #BFE3DF; }
+.ari-st { margin-top: 1px; font-size: 20px; font-weight: 700; color: #fff; }
+.ari-ss { margin-top: 5px; font-size: 9.5px; color: #BFE3DF; }
+.ari-od { margin-top: 10px; height: 32px; box-sizing: border-box; padding: 0 11px; display: flex; align-items: center; gap: 7px; border-radius: 9px; border: 1px solid #C9A227; background: #fff; }
+.ari-dot { flex: none; width: 8px; height: 8px; border-radius: 2px; background: #D1283F; }
+.ari-odl { flex: 1; font-size: 10.5px; font-weight: 700; color: #16222B; }
+.ari-odv { font-size: 13px; font-weight: 700; color: #D1283F; }
+
+.ari-tiles { margin: 8px 13px 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+.ari-tile { height: 37px; box-sizing: border-box; padding: 5px 8px 0; border-radius: 8px; background: #1F8F84; }
+.ari-tile.red { background: #D1283F; }
+.ari-tl { font-size: 8.5px; font-weight: 700; color: #BFE3DF; }
+.ari-tile.red .ari-tl { color: #FFD9DE; }
+.ari-tv { margin-top: 1px; font-size: 11.5px; font-weight: 700; color: #fff; white-space: nowrap; }
+.ari-tv.zero { color: #7FC2BB; }
+
+.ari-tabs { margin-top: 10px; padding: 3px; display: flex; gap: 4px; border-radius: 11px; background: #E8EAF0; }
+.ari-tabs button { flex: 1; height: 31px; border: none; border-radius: 9px; background: transparent; font: inherit; font-size: 12px; font-weight: 700; color: #8A8F9C; cursor: pointer; }
+.ari-tabs button.on { background: #fff; color: #16222B; }
+
+.ari-search { margin-top: 10px; width: 100%; height: 35px; box-sizing: border-box; padding: 0 12px; display: flex; align-items: center; gap: 8px; border-radius: 10px; border: 1px solid #E6E8EE; background: #fff; }
+.ari-search .ari-si { flex: none; }
+.ari-search input { flex: 1; min-width: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; outline: 0; box-shadow: none; border-radius: 0; background: transparent; -webkit-appearance: none; appearance: none; font: inherit; font-size: 12px; line-height: 35px; color: #16222B; }
+.ari-search input::placeholder { color: #8A8F9C; opacity: 1; }
+
+.ari-frow { margin-top: 9px; display: flex; align-items: center; gap: 4px; }
+.ari-sel { position: relative; width: 97px; height: 28px; border-radius: 9px; border: 1px solid #E9E2D3; background: #fff; }
+.ari-sel select { width: 100%; height: 100%; padding: 0 22px 0 12px; border: none; outline: none; background: transparent; appearance: none; -webkit-appearance: none; text-align: center; text-align-last: center; font: inherit; font-size: 11.5px; font-weight: 700; color: #1A1F2B; }
+.ari-sel svg { position: absolute; right: 11px; top: 10px; pointer-events: none; }
+.ari-sort.on { border-color: #0B7A70; }
+.ari-sort { height: 28px; padding: 0 11px; display: flex; align-items: center; gap: 6px; border-radius: 9px; border: 1px solid #E9E2D3; background: #fff; font: inherit; font-size: 11.5px; font-weight: 700; color: #1A1F2B; cursor: pointer; }
+.ari-cur { margin-left: auto; display: flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; color: #1E4FD6; }
+
+.ari-list { margin-top: 12px; margin-bottom: 14px; border-radius: 12px; border: 1px solid #E6E8EE; background: #fff; }
+.ari-none { padding: 28px 0; text-align: center; font-size: 12px; color: #8A8F9C; }
+.ari-row { width: 100%; box-sizing: border-box; min-height: 65px; padding: 9px 13px 8px; display: flex; align-items: center; gap: 8px; border: none; background: transparent; font: inherit; text-align: left; cursor: pointer; }
+.ari-row + .ari-row { border-top: 1px solid #E6E8EE; }
+.ari-rm { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.ari-no { display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 700; color: #16222B; }
+.ari-sub { font-size: 10px; color: #8A8F9C; }
+.ari-cu { margin-top: 1px; font-size: 10.5px; font-weight: 700; color: #4B5262; }
+.ari-rr { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.ari-amt { font-size: 12.5px; font-weight: 700; color: #16222B; }
+.ari-amt.od { color: #D1283F; }
+.ari-badge { padding: 2px 7px; border-radius: 5px; font-size: 8.5px; font-weight: 700; }
+.ari-badge.od { background: #FDE3E6; color: #D1283F; }
+.ari-badge.case { padding: 3px 8px; font-size: 9.5px; background: #F1EBFE; color: #6D3FD1; }
+
+/* Bottom sheet Sort Aging */
+.ars-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.ars-title { font-size: 14px; font-weight: 700; color: #16222B; }
+.ars-x { width: 16px; height: 16px; padding: 0; border: none; background: transparent; display: grid; place-items: center; cursor: pointer; }
+.ars-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+.ars-row { width: 100%; height: 44px; box-sizing: border-box; padding: 0 16px 0 12px; display: flex; align-items: center; gap: 11px; border: none; border-radius: 12px; background: #fff; font: inherit; text-align: left; cursor: pointer; }
+.ars-row.on { background: #E3F2F0; }
+.ars-radio { flex: none; width: 22px; height: 22px; box-sizing: border-box; border-radius: 50%; border: 2px solid #C7CBD4; display: grid; place-items: center; }
+.ars-row.on .ars-radio { border-color: #0B7A70; }
+.ars-radio i { width: 9px; height: 9px; border-radius: 50%; background: #0B7A70; }
+.ars-lb { flex: 1; font-size: 12.5px; font-weight: 700; color: #16222B; }
+.ars-ct { font-size: 11px; font-weight: 700; color: #8A8F9C; }
+.ars-acts { display: flex; gap: 8px; }
+.ars-reset { flex: none; width: 116px; height: 42px; box-sizing: border-box; border-radius: 12px; border: 1px solid #E6E8EE; background: #fff; font: inherit; font-size: 13px; font-weight: 700; color: #16222B; cursor: pointer; }
+.ars-apply { flex: 1; height: 42px; border: none; border-radius: 12px; background: #1E4FD6; font: inherit; font-size: 13px; font-weight: 700; color: #fff; cursor: pointer; }
+
+/* Tab Pembayaran (Receipt Collection) */
+.ari-phead { margin-top: 12px; display: flex; align-items: center; justify-content: space-between; font-size: 11px; font-weight: 700; color: #16222B; }
+.ari-plist { margin-top: 10px; }
+.ari-prow { min-height: 63px; box-sizing: border-box; padding: 10px 12px; display: flex; align-items: center; gap: 12px; }
+.ari-prow + .ari-prow { border-top: 1px solid #E6E8EE; }
+.ari-pd { flex: none; width: 33px; display: flex; flex-direction: column; font-size: 11px; font-weight: 700; line-height: 13.7px; color: #1A1F2B; }
+.ari-pm { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.ari-pno { font-size: 13px; font-weight: 700; color: #16222B; }
+.ari-psub { font-size: 10px; line-height: 12px; color: #8A8F9C; }
+.ari-pamt { flex: none; max-width: 110px; text-align: right; font-size: 12.5px; font-weight: 700; color: #1F8A4C; }
+.ari-bar { position: sticky; bottom: 0; z-index: 5; margin: auto -18px -24px; padding: 10px 18px 16px; background: #fff; }
+.ari-cat { width: 100%; height: 40px; display: flex; align-items: center; justify-content: center; gap: 8px; border: none; border-radius: 12px; background: #E2672A; font: inherit; font-size: 14px; font-weight: 700; color: #fff; cursor: pointer; }

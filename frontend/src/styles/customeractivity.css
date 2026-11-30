@@ -1,0 +1,63 @@
+/* frontend/src/styles/customeractivity.css -- Figma "28 Customer Activity" (tab Activity) */
+.cav { padding-bottom: 8px; }
+
+.cav-credit { background: #16303F; border-radius: 14px; padding: 14px; color: #fff; }
+.cav-credit-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.cav-lbl { font-size: 9.5px; font-weight: 700; color: #A9BCC8; }
+.cav-lbl.sm { font-size: 9px; }
+.cav-big { font-size: 22px; font-weight: 700; color: #fff; margin-top: 2px; }
+.cav-hold { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 8px; border-radius: 6px; background: #C0272F; color: #fff; font-size: 10px; font-weight: 700; }
+.cav-bar { height: 8px; border-radius: 4px; background: #2C4A5C; margin-top: 12px; overflow: hidden; }
+.cav-bar i { display: block; height: 100%; background: #F2A33A; border-radius: 4px; }
+.cav-bar-l { display: flex; justify-content: space-between; font-size: 9.5px; color: #A9BCC8; margin-top: 4px; }
+.cav-two { display: flex; align-items: center; background: #1F3E50; border-radius: 8px; padding: 8px 12px; margin-top: 12px; gap: 10px; }
+.cav-two > div:not(.cav-div) { flex: 1; min-width: 0; }
+.cav-div { width: 1px; align-self: stretch; background: #3A5A6C; flex: none; }
+.cav-val { font-size: 12px; font-weight: 700; color: #fff; margin-top: 2px; }
+
+.cav-hold-h { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 10px 0 0; font-size: 11.5px; font-weight: 700; color: #C0272F; }
+
+.cav-boxes { display: flex; gap: 10px; margin-top: 12px; }
+.cav-box { flex: 1; min-width: 0; background: #fff; border: 1px solid #E9E2D3; border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; }
+.cav-box-ic { width: 22px; height: 22px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; }
+.cav-box-ic.claim { background: #EAF7EF; }
+.cav-box-ic.bg { background: #EEF2FF; }
+.cav-box-t { font-size: 10px; font-weight: 700; color: #16222B; }
+.cav-box-v { font-size: 13px; font-weight: 700; }
+.cav-box-v.claim { color: #1F8A4C; }
+.cav-box-v.bg { color: #1E4FD6; }
+
+.cav-steps { position: relative; display: flex; overflow-x: auto; margin: 18px 6px 0; padding-bottom: 2px; scrollbar-width: none; }
+.cav-steps::-webkit-scrollbar { display: none; }
+.cav-steps-line { display: none; }
+.cav-step { position: relative; flex: 0 0 63px; display: flex; flex-direction: column; align-items: center; gap: 6px; background: none; border: 0; padding: 0; cursor: pointer; }
+.cav-step::before { content: ''; position: absolute; top: 16px; left: -50%; width: 100%; height: 2px; background: #E9E2D3; }
+.cav-step:first-child::before { display: none; }
+.cav-step-c { position: relative; z-index: 1; width: 34px; height: 34px; border-radius: 50%; background: #fff; border: 2px solid #D9D1C0; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: #16222B; }
+.cav-step-l { font-size: 9.5px; font-weight: 700; color: #6B655A; }
+.cav-step.on .cav-step-c { background: #C0272F; border-color: #C0272F; color: #fff; }
+.cav-step.on .cav-step-l { color: #C0272F; }
+
+.cav-dots { display: flex; justify-content: center; gap: 2px; margin-top: 10px; }
+.cav-dots i { width: 10px; height: 4px; border-radius: 10px; background: #E9E2D3; }
+.cav-dots i.on { width: 20px; background: #B7AFA0; }
+
+.cav-list { background: #fff; border: 1px solid #E9E2D3; border-radius: 12px; margin-top: 10px; overflow: hidden; }
+.cav-q { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid #F1ECDF; padding: 10px 12px; cursor: pointer; }
+.cav-q:first-child { border-top: 0; }
+.cav-q-m { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.cav-q-m b { font-size: 12.5px; font-weight: 700; color: #16222B; }
+.cav-q-m small { font-size: 10px; color: #8A8478; }
+.cav-q-r { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.cav-q-r b { font-size: 12px; font-weight: 700; color: #16222B; }
+.cav-chip { font-style: normal; font-size: 8.5px; font-weight: 700; padding: 2px 7px; border-radius: 4px; }
+.cav-chip.quoted { background: #EEF2FF; color: #1E4FD6; }
+.cav-chip.won { background: #EAF7EF; color: #1F8A4C; }
+.cav-chip.draft { background: #F1ECDF; color: #6B5E4C; }
+.cav-chip.red { background: #FEECEE; color: #C0272F; }
+.cav-empty { padding: 14px 12px; font-size: 12.5px; color: #9C9487; }
+.cav-q-r b.red { color: #C0272F; }
+.cav-q-r b.green { color: #1F8A4C; }
+.cav-casebar { display: flex; align-items: center; gap: 8px; height: 23px; margin: 10px 7px 0; padding: 0 9px; box-sizing: border-box; border-radius: 6px; border: 1px solid #CDB8F7; background: #F6F1FF; }
+.cav-casebar span { flex: 1; min-width: 0; font-size: 10.5px; font-weight: 700; color: #6D3FD1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cav-casebar button { flex: none; padding: 0; border: none; background: transparent; font: inherit; font-size: 10px; font-weight: 700; color: #6D3FD1; cursor: pointer; }

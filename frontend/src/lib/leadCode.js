@@ -7,6 +7,7 @@ export const leadCode = (id) => `L-${String(id).padStart(4, '0')}`
 export const opportunityCode = (id) => String(10000 + Number(id))
 // Nomor Quotation di header (dokumen hal. 32): "QUO-10019", memakai nomor Opportunity yang sama.
 export const quoteCode = (lead) => (lead?.id ? `QUO-${opportunityCode(lead.id)}` : '—')
+export const quoteNo = (q) => (q?.epicor_quote_num ? `QUO-${q.epicor_quote_num}` : q?.lead_id ? quoteCode({ id: q.lead_id }) : q?.quote_number || (q?.id ? `#${q.id}` : ''))
 
 export function recordLabel(lead, task) {
   if (!lead) return ''

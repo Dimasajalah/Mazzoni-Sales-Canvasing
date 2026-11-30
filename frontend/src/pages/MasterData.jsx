@@ -5,6 +5,7 @@ import { getCustomers, getProducts } from '../api'
 import CodeMapAdmin from '../components/master/CodeMapAdmin'
 import PackagingAdmin from '../components/master/PackagingAdmin'
 import StrataAdmin from '../components/master/StrataAdmin'
+import SalesCashDeskAdmin from '../components/master/SalesCashDeskAdmin'
 import TeamAdmin from '../components/master/TeamAdmin'
 import { Chips, Screen, TopBar } from '../components/ui'
 import { useAuth } from '../context/AuthContext'
@@ -17,6 +18,7 @@ const TABS = [
   { value: 'strata', label: 'Strata' },
   { value: 'codes', label: 'Kode' },
   { value: 'team', label: 'Tim Sales' },
+  { value: 'cashdesk', label: 'Cash Desk' },
 ]
 
 export default function MasterData() {
@@ -59,6 +61,7 @@ export default function MasterData() {
       {tab === 'strata' && <StrataAdmin products={products} showToast={showToast} />}
       {tab === 'codes' && <CodeMapAdmin products={products} customers={customers} showToast={showToast} />}
       {tab === 'team' && <TeamAdmin canEdit={isAdmin(user)} currentUserId={user?.id} showToast={showToast} />}
+      {tab === 'cashdesk' && <SalesCashDeskAdmin showToast={showToast} />}
     </Screen>
   )
 }

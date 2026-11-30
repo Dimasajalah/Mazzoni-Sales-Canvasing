@@ -10,8 +10,29 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Invoice extends Model
 {
     protected $fillable = [
-        'invoice_number', 'customer_id', 'sales_order_id', 'invoice_date', 'due_date',
-        'invoice_amount', 'paid_amount', 'balance', 'status', 'epicor_invoice_num', 'sync_status',
+        'invoice_number',
+        'customer_id',
+        'sales_order_id',
+        'invoice_date',
+        'due_date',
+        'invoice_amount',
+        'paid_amount',
+        'balance',
+        'status',
+        'epicor_invoice_num',
+        'sync_status',
+        'case_count',
+        'legal_number',
+        'invoice_type',
+        'sales_order',
+        'terms',
+        'currency',
+        'bill_to_code',
+        'bill_to_address',
+        'case_no',
+        'case_status',
+        'case_title',
+        'case_opened_at',
     ];
 
     protected function casts(): array
@@ -69,5 +90,10 @@ class Invoice extends Model
             $days <= 60 => '31-60',
             default => '60+',
         };
+    }
+    
+    public function invoiceLines()
+    {
+        return $this->hasMany(\App\Models\ArInvoiceLine::class, 'invoice_id')->orderBy('line_no');
     }
 }

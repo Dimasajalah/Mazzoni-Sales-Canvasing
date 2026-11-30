@@ -17,8 +17,8 @@ class CashAdvanceController extends Controller
     public function __construct(
         private readonly PettyCashDashboardService $service,
         private readonly PettyCashIssueService $issueService,
-    ) {
-    }
+        private readonly \App\Services\CashAdvance\PettyCashReceiptNotifService $receiptNotifService,
+    ) {}
 
     public function summary(Request $request): JsonResponse
     {
@@ -49,17 +49,44 @@ class CashAdvanceController extends Controller
         ));
     }
 
+    public function document(Request $request, string $cashDocument): JsonResponse
+    {
+        try {
+            $doc = $this->service->document($request->user(), $cashDocument);
+        } catch (\Throwable $e) {
+            return ApiResponse::error('Detail dokumen tidak dapat dimuat. ' . $e->getMessage(), ['code' => 'E-12'], 502);
+        }
+
+        if ($doc === null) {
+            return ApiResponse::error('Dokumen tidak ditemukan.', ['code' => 'E-13'], 404);
+        }
+
+        return ApiResponse::success($doc);
+    }
+
     public function store(StoreCashAdvanceIssueRequest $request): JsonResponse
     {
         try {
             $result = $this->issueService->save($request->user(), $request->safe()->except('photos'), $request->file('photos'));
+        } catch (CashDeskNotConfiguredException $e) {
+            return ApiResponse::error($e->getMessage(), ['code' => 'E-01'], 422);
         } catch (\InvalidArgumentException $e) {
             return ApiResponse::error($e->getMessage(), ['code' => 'E-05'], 422);
         } catch (\Throwable $e) {
-            return ApiResponse::error('Pengeluaran gagal disimpan. '.$e->getMessage(), ['code' => 'E-08'], 422);
+            return ApiResponse::error('Pengeluaran gagal disimpan. ' . $e->getMessage(), ['code' => 'E-08'], 422);
         }
 
-        return ApiResponse::success($result, $result['attachment_failures'] ? 'Pengeluaran tersimpan, sebagian foto gagal diunggah.' : 'Pengeluaran tersimpan.');
+        $doc = $result['cash_document'];
+        $message = $result['attachment_failures']
+            ? "Pengeluaran {$doc} tersimpan, tetapi foto bukti gagal diunggah."
+            : "Pengeluaran {$doc} tersimpan";
+
+        return ApiResponse::success($result, $message);
+    }
+
+    public function nextDocumentNumber(Request $request): JsonResponse
+    {
+        return ApiResponse::success(['cash_document' => $this->issueService->previewDocumentNumber($request->user())]);
     }
 
     public function uploadAttachments(Request $request, int $issue): JsonResponse
@@ -73,6 +100,18 @@ class CashAdvanceController extends Controller
         }
 
         return ApiResponse::success(['attachment_failures' => $failed]);
+    }
+
+    public function receiptNotifications(Request $request): JsonResponse
+    {
+        return ApiResponse::success($this->receiptNotifService->forUser($request->user()));
+    }
+
+    public function markReceiptNotificationsViewed(Request $request): JsonResponse
+    {
+        $this->receiptNotifService->markAllViewed($request->user());
+
+        return ApiResponse::success(null);
     }
 
     private function month(Request $request): string

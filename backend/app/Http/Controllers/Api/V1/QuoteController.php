@@ -6,6 +6,8 @@ namespace App\Http\Controllers\Api\V1;
 use App\Helpers\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Models\Lead;
+use App\Models\Product;
+use App\Models\Quote;
 use App\Models\User;
 use App\Services\DelegationService;
 use App\Services\LeadTaskService;
@@ -25,22 +27,30 @@ class QuoteController extends Controller
         'follow_up_date' => ['nullable', 'date'],
         'expires_at' => ['nullable', 'date'],
         'terms' => ['nullable', 'string', 'max:2000'],
-        'payment_term' => ['nullable', 'in:15D,30D,45D,COD'], // samakan dengan QuoteService::PAYMENT_TERMS
+        'payment_term' => ['nullable', 'in:14D,2D,30D,45D,60D,7D,CASH'], // samakan dengan QuoteService::PAYMENT_TERMS
         'notes' => ['nullable', 'string', 'max:2000'],
+        'primary_rep_code' => ['nullable', 'string', 'max:30'],
+        'change_description' => ['nullable', 'string', 'max:255'], // alasan perubahan (FDD 4.8 B05), tidak disimpan lokal
     ];
 
     private const LINE_RULES = [
-        'lines.*.product_id' => ['required_without:lines.*.sample_id', 'nullable', 'exists:products,id'],
+        'lines.*.product_id' => ['required_without_all:lines.*.sample_id,lines.*.part_num', 'nullable', 'exists:products,id'],
         'lines.*.sample_id' => ['nullable', 'exists:product_samples,id'],
+        'lines.*.part_num' => ['nullable', 'string', 'max:50'],
+        'lines.*.revision' => ['nullable', 'integer', 'min:1'],
+        'lines.*.product_group' => ['nullable', 'string', 'max:100'],
         'lines.*.qty_kg' => ['required', 'numeric', 'gt:0'],
         'lines.*.qty_pcs' => ['nullable', 'numeric', 'gt:0'],
         'lines.*.packaging_id' => ['nullable', 'exists:product_packagings,id'],
-        'lines.*.gramasi_gr' => ['nullable', 'numeric', 'gt:0'],
+        'lines.*.gramasi_gr' => ['nullable', 'numeric', 'min:0'], // FDD 4.7 B13: Package Size boleh kosong
         'lines.*.unit_price' => ['nullable', 'numeric', 'min:0'],
         'lines.*.disc1_percent' => ['nullable', 'numeric', 'between:0,100'],
         'lines.*.disc2_percent' => ['nullable', 'numeric', 'between:0,100'],
         'lines.*.disc3_percent' => ['nullable', 'numeric', 'between:0,100'],
         'lines.*.disc4_percent' => ['nullable', 'numeric', 'between:0,100'],
+        'lines.*.notes' => ['nullable', 'string', 'max:2000'],
+        'lines.*.description' => ['nullable', 'string', 'max:255'],
+        'lines.*.prod_code' => ['nullable', 'string', 'max:20'],
     ];
 
     public function __construct(
@@ -57,6 +67,21 @@ class QuoteController extends Controller
         }
 
         return ApiResponse::success($this->quotes->list($filters, (int) $request->get('per_page', 20)));
+    }
+
+    /** Daftar ringan (id, name, role) user aktif untuk dropdown Assigned to; boleh dibaca semua user login. */
+    public function assignable(Request $request): JsonResponse
+    {
+        return ApiResponse::success(
+            User::query()->where('active', true)->orderBy('name')->get(['id', 'name', 'role'])
+        );
+    }
+
+    
+    /** Daftar SalesRep Epicor untuk dropdown Primary Salesperson (FDD 4.6 B01). */
+    public function salesReps(Request $request): JsonResponse
+    {
+        return ApiResponse::success(app(\App\Services\Epicor\EpicorSalesRepService::class)->all());
     }
 
     public function show(Request $request, int $id): JsonResponse
@@ -149,6 +174,30 @@ class QuoteController extends Controller
         return $error ?? ApiResponse::success($this->quotes->detachCompetitor($quote, $competitorId), 'Kompetitor dilepas');
     }
 
+    public function updateCompetitor(Request $request, int $id, int $competitorId): JsonResponse
+    {
+        [$quote, $error] = $this->resolve($request->user(), $id);
+        if ($error) {
+            return $error;
+        }
+
+        $data = $request->validate([
+            'comment' => ['nullable', 'string', 'max:250'],
+        ]);
+
+        $link = \Illuminate\Support\Facades\DB::table('quote_competitors')
+            ->where('quote_id', $quote->id)
+            ->where('competitor_id', $competitorId);
+
+        if (! $link->exists()) {
+            abort(404, 'Competitor tidak tertaut ke Quotation ini');
+        }
+
+        $link->update(['comment' => $data['comment'] ?? null, 'updated_at' => now()]);
+
+        return ApiResponse::success(['comment' => $data['comment'] ?? null], 'Kompetitor diperbarui');
+    }
+
     /** Unduh Quotation sebagai PDF (dokumen hal. 32). Dikirim sebagai base64 di dalam JSON agar bisa diambil lewat klien API biasa. */
     public function pdf(Request $request, int $id): JsonResponse
     {
@@ -200,21 +249,28 @@ class QuoteController extends Controller
         return ApiResponse::success($this->quotes->searchProducts($filters));
     }
 
-    /** Ikat baris Custom B2B ke Part Epicor yang sudah teregister (dokumen hal. 37, Confirm Part). */
-    public function bindPart(Request $request, int $id, int $lineId): JsonResponse
+    /** FDD 4.10 B06/B07: Part aktif dari master Epicor, disaring Product Group (ProdCode). */
+    public function epicorParts(Request $request, int $id): JsonResponse
     {
-        if (! $request->user()->canOrder()) {
-            return ApiResponse::error('Sales Dealmaker tidak dapat membuat order. Delegasikan prospek yang sudah Win ke Sales Order.', null, 403);
-        }
-
         [$quote, $error] = $this->resolve($request->user(), $id, allowDelegate: true);
         if ($error) {
             return $error;
         }
 
-        $data = $request->validate(['product_id' => ['required', 'exists:products,id']]);
+        $f = $request->validate(['product_group' => ['nullable', 'string', 'max:20', 'regex:/^[A-Za-z0-9_-]+$/']]);
 
-        return ApiResponse::success($this->quotes->bindPart($quote, $lineId, (int) $data['product_id']), 'Part terikat');
+        try {
+            $parts = app(\App\Services\Epicor\EpicorPartService::class)->search($f['product_group'] ?? null);
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Select Part: gagal membaca Part Epicor', ['error' => $e->getMessage()]);
+
+            return ApiResponse::error('Gagal memuat daftar Part dari Epicor. Coba lagi.', null, 502);
+        }
+
+        return ApiResponse::success([
+            'groups' => app(\App\Services\Epicor\EpicorQuoteLineService::class)->prodGroups(),
+            'parts' => $parts,
+        ]);
     }
 
     public function convertToOrder(Request $request, int $id): JsonResponse
@@ -237,10 +293,41 @@ class QuoteController extends Controller
 
         $order = $this->quotes->convertToOrder($quote, $data, $request->user());
 
+        // Order terbentuk: prospek yang sudah Win pindah ke tahap Distribution (Journey > Distribution).
+        if ($quote->lead_id) {
+            Lead::whereKey($quote->lead_id)
+                ->where('status_customer', Lead::STATUS_WIN)
+                ->update(['status_customer' => Lead::STATUS_DISTRIBUTION]);
+        }
+        
         return ApiResponse::success([
             'order' => $order,
             'quote' => $this->quotes->find($quote->id),
         ], 'Order dibuat dari Quotation', 201);
+    }
+
+    /** FDD 4.10 B04: Create Order dibuat di Epicor (Task QWIN CreateOrder), bukan Order lokal. */
+    public function createEpicorOrder(Request $request, int $id): JsonResponse
+    {
+        if (! $request->user()->canOrder()) {
+            return ApiResponse::error('Sales Dealmaker tidak dapat membuat order. Delegasikan prospek yang sudah Win ke Sales Order.', null, 403);
+        }
+
+        [$quote, $error] = $this->resolve($request->user(), $id, allowDelegate: true);
+        if ($error) {
+            return $error;
+        }
+
+        $order = $this->quotes->createEpicorOrder($quote);
+
+        // Order terbentuk: prospek yang sudah Win pindah ke tahap Distribution.
+        if ($quote->lead_id) {
+            Lead::whereKey($quote->lead_id)
+                ->where('status_customer', Lead::STATUS_WIN)
+                ->update(['status_customer' => Lead::STATUS_DISTRIBUTION]);
+        }
+
+        return ApiResponse::success(['order' => $order], 'Sales Order dibuat di Epicor', 201);
     }
 
     /** @return array{0: ?\App\Models\Quote, 1: ?JsonResponse} */
@@ -260,5 +347,46 @@ class QuoteController extends Controller
         }
 
         return [$quote, null];
+    }
+
+    /** Hubungkan sebuah line ke Part yang sudah terdaftar di Epicor (Part Resolve List). */
+    public function bindPart(Request $request, int $id, int $lineId): JsonResponse
+    {
+        $data = $request->validate(['product_id' => ['required', 'integer', 'exists:products,id']]);
+
+        $quote = \App\Models\Quote::findOrFail($id);
+        if ($quote->status === \App\Models\Quote::LOST) {
+            return ApiResponse::error('Quotation sudah ditutup (Lost) dan tidak bisa diubah.', null, 422);
+        }
+
+        $line = \App\Models\QuoteLine::where('quote_id', $quote->id)->findOrFail($lineId);
+        $product = \App\Models\Product::findOrFail($data['product_id']);
+        if (blank($product->epicor_part_num)) {
+            return ApiResponse::error('Part ini belum terdaftar di Epicor.', null, 422);
+        }
+
+        $line->forceFill(['product_id' => $product->id])->save();
+
+        return ApiResponse::success(['line_id' => $line->id, 'product_id' => $product->id], 'Part dipilih');
+    }
+
+    /** FDD 4.10 B09: ikat Line ke Part master Epicor dan simpan ke Quote Line (QuoteDtl.PartNum). */
+    public function bindLinePart(Request $request, int $id, int $lineId): JsonResponse
+    {
+        [$quote, $error] = $this->resolve($request->user(), $id);
+        if ($error) {
+            return $error;
+        }
+
+        $data = $request->validate(['part_num' => ['required', 'string', 'max:50']]);
+
+        $updated = $this->quotes->bindEpicorPart($quote, $lineId, $data['part_num']);
+        $line = $updated->lines->firstWhere('id', $lineId);
+
+        return ApiResponse::success([
+            'line_id' => $lineId,
+            'product_id' => $line?->product_id,
+            'part_num' => $data['part_num'],
+        ], 'Part dipilih');
     }
 }

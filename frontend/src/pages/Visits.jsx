@@ -9,14 +9,21 @@ import VisitsMap from '../components/VisitsMap'
 
 export default function Visits() {
   const [items, setItems] = useState([])
+  const [openAll, setOpenAll] = useState([])
   const nav = useNavigate()
   const { showToast } = useUi()
 
   useEffect(() => {
-    getVisits({})
+    const today = new Date().toISOString().slice(0, 10)
+    getVisits({ date: today })
+    getVisits({ open: 1 })
+    .then((d) => setOpenAll(listOf(d)))
+    .catch(() => { })
       .then((d) => setItems(listOf(d)))
       .catch((e) => showToast(e.message, { warn: true }))
   }, [showToast])
+
+  const pending = openAll.filter((v) => !items.some((i) => i.id === v.id))
 
   return (
     <Screen>
@@ -25,6 +32,21 @@ export default function Visits() {
         Check-in Kunjungan
       </button>
       {items.length > 0 && <VisitsMap visits={items} />}
+      {pending.length > 0 && (
+        <>
+          <div className="section-h">Belum checkout</div>
+          {pending.map((v) => (
+            <ListItem
+              key={v.id}
+              barColor="var(--amber)"
+              title={v.customer?.name || v.lead?.business_name || '—'}
+              subtitle={`${v.checkin_at || '—'} → … · Belum checkout`}
+              right={v.checkin_distance != null ? `${Math.round(v.checkin_distance)} m` : null}
+              onClick={() => nav(`/visit-mode/${v.id}`)}
+            />
+          ))}
+        </>
+      )}
       <div className="section-h">Riwayat hari ini</div>
       {items.length === 0 ? (
         <div className="muted">Belum ada kunjungan</div>

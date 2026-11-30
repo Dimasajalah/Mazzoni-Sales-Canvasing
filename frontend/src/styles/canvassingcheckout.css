@@ -1,0 +1,54 @@
+/* canvassingcheckout.css — halaman Canvassing Checkout (Activity Canvassing + Closed Visit), warna persis dari mockup Figma */
+.cvck-page{ background:#FAF7F1; min-height:100%; }
+.cvck-done-page{ background:#FFFFFF; min-height:100%; }
+
+.cvck-history{ flex:none; border:0; background:transparent; color:var(--primary); font-size:10px; font-weight:700; line-height:1.3; text-align:center; cursor:pointer; white-space:nowrap; }
+
+.cvck-duration{ display:flex; align-items:center; gap:8px; margin:0 0 12px; padding:8px 12px; border-radius:10px; background:#F1ECDF; color:#4B3F2F; }
+.cvck-duration svg{ flex:none; color:#6B5E4C; }
+.cvck-duration span:nth-child(2){ font-size:10.5px; }
+.cvck-duration strong{ margin-left:auto; font-size:10.5px; color:#1A1F2B; font-weight:700; }
+
+.cvck-card{ margin:0 0 12px; padding:14px; border:1px solid #E9E2D3; border-radius:12px; background:#FFFFFF; }
+.cvck-card-title{ font-size:12px; font-weight:700; color:#16222B; margin:0 0 12px; }
+
+.cvck-item{ display:flex; gap:12px; position:relative; }
+.cvck-item-rail{ flex:none; display:flex; flex-direction:column; align-items:center; }
+.cvck-item-ic{ width:22px; height:22px; border-radius:50%; display:grid; place-items:center; background:#F1ECDF; border:2px solid #C9C2B3; flex:none; }
+.cvck-item-ic.done{ width:18px; height:18px; background:#1F8A4C; border:none; }
+.cvck-item-ic.active{ width:22px; height:22px; background:#FDEEE4; border:2px solid #C9560F; }
+.cvck-item-ic.active::after{ content:""; width:6px; height:6px; border-radius:50%; background:#C9560F; }
+.cvck-item-line{ width:2px; flex:1; min-height:18px; background:#E9E2D3; margin:2px 0; }
+.cvck-item-body{ flex:1; min-width:0; padding-bottom:16px; }
+.cvck-item:last-child .cvck-item-body{ padding-bottom:0; }
+.cvck-item-t{ font-size:10.5px; font-weight:700; color:#1A1F2B; }
+.cvck-item-s{ font-size:9px; color:#9C9487; margin-top:2px; line-height:1.4; }
+.cvck-item.active .cvck-item-t, .cvck-item.active .cvck-item-s{ color:#C9560F; }
+
+.cvck-note-label{ display:block; font-size:10.5px; font-weight:700; color:#9C9487; margin-bottom:8px; }
+.cvck-note{ width:100%; min-height:72px; padding:12px; border:1px solid #E5E7EB; border-radius:8px; background:#FFFFFF; font:inherit; font-size:11px; color:#1A1F2B; resize:vertical; }
+
+.cvck-bottom{ margin:auto -18px -24px -18px; padding:20px 28px; background:#FFFFFF; border-top:1px solid #E9E2D3; }
+.cvck-submit{ display:flex; align-items:center; justify-content:center; gap:8px; width:100%; padding:13px; border:0; border-radius:12px; background:#E2672A; color:#FFFFFF; font:inherit; font-weight:700; font-size:13.5px; cursor:pointer; }
+.cvck-submit:disabled{ opacity:.6; }
+
+.cvck-done{ display:flex; flex-direction:column; align-items:center; min-height:100%; padding:52px 24px 28px; text-align:center; }
+.cvck-done-halo{ width:100px; height:100px; border-radius:50%; background:#EAF3E6; display:grid; place-items:center; margin-bottom:18px; }
+.cvck-done-ic{ width:72px; height:72px; border-radius:50%; background:#1F8A4C; display:grid; place-items:center; }
+.cvck-done-t{ font-weight:700; font-size:21px; color:#16222B; }
+.cvck-done-s{ font-size:14px; color:#6B5E4C; margin-top:8px; }
+.cvck-done-card{ width:100%; margin-top:24px; padding:22px; border:1px solid #E5E7EB; border-radius:12px; background:#F9FAFB; text-align:left; }
+.cvck-done-label{ font-size:12px; font-weight:700; color:#9C9487; margin-bottom:13px; }
+.cvck-done-badges{ display:flex; flex-wrap:wrap; gap:10px; }
+.cvck-done-badge{ padding:7px 13px; border-radius:7px; font-size:12.5px; font-weight:700; background:#EAF3E6; color:#1F8A4C; }
+.cvck-done-badge.muted{ background:transparent; color:#9C9487; padding:0; font-weight:400; }
+.cvck-done-btn{ display:flex; align-items:center; justify-content:center; gap:8px; width:100%; margin-top:auto; padding:16px; border:0; border-radius:12px; background:#16303F; color:#FFFFFF; font:inherit; font-weight:700; font-size:15px; cursor:pointer; }
+.cvck-body{ display:block; }
+
+.cvck-flex{ display:flex; flex-direction:column; min-height:100%; }
+
+.cvck-locked{ display:inline-flex; align-items:center; gap:4px; margin-left:auto; padding:3px 9px; border-radius:6px; background:#F1ECDF; color:#6B5E4C; font-size:9px; font-weight:700; }
+
+.cvck-detail-link{ display:flex; align-items:center; justify-content:center; gap:8px; width:100%; margin-top:-2px; padding:12px; border:1px solid #E5E7EB; border-radius:10px; background:#FFFFFF; font:inherit; font-size:12.5px; font-weight:700; color:#374151; cursor:pointer; }
+
+.cvck-submit:disabled{ background:#E5E7EB; cursor:not-allowed; }

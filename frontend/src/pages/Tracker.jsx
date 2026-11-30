@@ -1,7 +1,8 @@
+//frontend/src/pages/Tracker.jsx
 import { useEffect, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { getOrderTracker, getOrders } from '../api'
-import { Card, Screen } from '../components/ui'
+import { Card, Screen, TopBar } from '../components/ui'
 import { useUi } from '../context/UiContext'
 import { listOf } from '../lib/format'
 
@@ -40,17 +41,17 @@ export default function Tracker() {
   const steps = listOf(tracker?.steps).length
     ? listOf(tracker.steps)
     : DEFAULT_STEPS.map((s, i) => ({
-        ...s,
-        done: i === 0,
-        status: i === 0 ? 'Selesai' : 'Menunggu',
-        at: i === 0 ? tracker?.order_date || '—' : '—',
-      }))
+      ...s,
+      done: i === 0,
+      status: i === 0 ? 'Selesai' : 'Menunggu',
+      at: i === 0 ? tracker?.order_date || '—' : '—',
+    }))
 
   const pct = tracker?.progress_pct ?? Math.round((steps.filter((s) => s.done || s.completed).length / steps.length) * 100)
 
   return (
     <Screen>
-      <h1 className="title">Order Tracker</h1>
+      <TopBar title="Order Tracker" />
       <p className="sub">
         Order → Shipment → Invoice → Payment
         {customerId && orders[0]?.customer?.name ? ` · ${orders[0].customer.name}` : ''}

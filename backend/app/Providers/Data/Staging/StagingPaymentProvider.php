@@ -23,6 +23,10 @@ class StagingPaymentProvider implements PaymentProviderInterface
             $query->where('invoice_id', $filters['invoice_id']);
         }
 
+        if (! empty($filters['owner_id'])) {
+            $query->whereHas('customer', fn($q) => $q->where('salesperson_id', $filters['owner_id']));
+        }
+
         return $query->latest('payment_date')->paginate($perPage);
     }
 
@@ -51,6 +55,7 @@ class StagingPaymentProvider implements PaymentProviderInterface
                 'payment_date' => $data['payment_date'] ?? now()->toDateString(),
                 'salesperson_id' => $data['salesperson_id'] ?? null,
                 'notes' => $data['notes'] ?? null,
+                'proof_path' => $data['proof_path'] ?? null,
             ]);
 
             $invoice->paid_amount = (float) $invoice->paid_amount + $amount;

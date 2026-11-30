@@ -12,4 +12,7 @@ interface PettyCashIssueWriter
 
     /** Dipanggil ulang khusus untuk retry upload foto yang gagal (E-09). */
     public function attach(int|string $issueId, array $storedPaths): void;
+
+    /** Pratinjau nomor Cash Document berikutnya, dipanggil form Catat Pengeluaran sebelum Simpan. Null bila gagal -- tampilkan "—" saja, bukan error. */
+    public function previewDocumentNumber(string $salesId): ?string;
 }

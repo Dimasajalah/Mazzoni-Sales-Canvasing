@@ -44,6 +44,11 @@ export default function VisitMode() {
   const reloadVisit = () =>
     getVisit(visitId)
       .then((v) => {
+        if (v?.checkout_at) {
+          showToast('Kunjungan ini sudah di-checkout sebelumnya', { warn: true })
+          nav('/visits', { replace: true })
+          return
+        }
         if (v?.customer) setCustomer(v.customer)
         if (v?.lead) setLead(v.lead)
         if (!checkedInAt && v?.checkin_at) setCheckedInAt(v.checkin_at)

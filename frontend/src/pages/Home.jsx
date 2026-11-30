@@ -1,14 +1,14 @@
 //frontend/src/pages/Home.jsx
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { getDashboard } from '../api'
-import { Card, ListItem, Screen } from '../components/ui'
+import { Card, Screen } from '../components/ui'
 import { Sidebar } from '../components/Sidebar'
 import { useAuth } from '../context/AuthContext'
 import { canOrder, isManager } from '../lib/roles'
 import { useDraftSync } from '../hooks/useDraftSync'
 import { useDragScroll } from '../hooks/useDragScroll'
-import { daysFromToday, fmtRp, initials, listOf, statusCustomerMeta } from '../lib/format'
+import { agingMeta, daysFromToday, fmtRp, initials, listOf, statusCustomerMeta } from '../lib/format'
 import { useUi } from '../context/UiContext'
 import NotificationBell from '../components/NotificationBell'
 import { useUnreadNotifications } from '../hooks/useUnreadNotifications'
@@ -20,9 +20,30 @@ import { canRequisition } from '../lib/requisition'
 import { canMoveRequest } from '../lib/moveRequest'
 import { canIssueMaterial } from '../lib/issueMaterial'
 
+// Ikon panah untuk link "Detail →" / "Laporan →" — dibuat sebagai SVG (bukan karakter "→" polos)
+// supaya ukurannya konsisten dan tidak tergantung rendering font, sesuai Figma.
+function ArrowIcon() {
+  return (
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ marginLeft: 2, verticalAlign: '-1px' }}>
+      <path d="M5 12h14M13 5l7 7-7 7" />
+    </svg>
+  )
+}
+
+// Enam batang sesuai dokumen hal. 8 (tanpa Lead dan Distribution)
+
 // Enam batang sesuai dokumen hal. 8 (tanpa Lead dan Distribution)
 // 4 tahap sesuai Section Flow Petty Cash.pdf / Figma Home — warna tile tetap (bukan statusCustomerMeta,
 // itu dipakai halaman lain dan warnanya beda dari yang di Figma Home).
+// Variasi warna avatar TOP 10 Outstanding -- murni dekoratif, berputar per baris, tidak terkait aging.
+const AR_AVATAR_TONES = [
+  { bg: '#FEECEE', fg: '#D1283F' },
+  { bg: '#FFF7E0', fg: '#C9A227' },
+  { bg: '#FDEEE4', fg: '#E2672A' },
+  { bg: '#EEF2FF', fg: '#1E4FD6' },
+  { bg: '#EAF3E6', fg: '#1F8A4C' },
+]
+
 const PIPE_VIEW = [
   ['PROSPEK', 'Prospek', '#F1ECDF'],
   ['BRAND_AWARENESS', 'Brand Awareness', '#EEF2FF'],
@@ -38,6 +59,8 @@ export default function Home() {
   const [dot, setDot] = useState(0)
   const [loading, setLoading] = useState(true)
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  const [elapsed, setElapsed] = useState(0)
+  const timerRef = useRef(null)
   useDraftSync()
   const bannerRef = useDragScroll()
   const { unread } = useUnreadNotifications(true)
@@ -55,6 +78,16 @@ export default function Home() {
   }, [showToast])
 
   useEffect(() => { loadDashboard() }, [loadDashboard])
+
+  useEffect(() => {
+    clearInterval(timerRef.current)
+    const checkinAt = data?.active_visit?.checkin_at
+    if (!checkinAt) return
+    const tick = () => setElapsed(Math.max(0, Math.floor((Date.now() - new Date(checkinAt).getTime()) / 1000)))
+    tick()
+    timerRef.current = setInterval(tick, 1000)
+    return () => clearInterval(timerRef.current)
+  }, [data?.active_visit?.checkin_at])
 
   const name = user?.name || data?.user?.name || 'Sales'
   const ar = data?.ar || data?.aging || {}
@@ -88,11 +121,11 @@ export default function Home() {
       badgeClass: activities.late > 0 ? '' : 'blue',
     },
     { icon: 'doc', label: 'Quotation', to: '/quotes' },
-    ...(ordering ? [{ icon: 'cart', label: 'New Order', to: '/orders/new' }] : []),
+    { icon: 'cart', label: 'Sales Order', to: '/orders' },
     { icon: 'truck', label: 'Order Tracker', to: '/track', badge: badges.orders, badgeClass: 'blue' },
     { icon: 'home', label: 'Customers', to: '/customers' },
     { icon: 'box', label: 'Check Stock', to: '/stock' },
-    { icon: 'pin', label: 'Sales Visit', to: '/visits' },
+    { icon: 'pin', label: 'Sales Visit', to: '/checkin' },
     { icon: 'users', label: 'Delegasi', to: '/delegations', badge: delegationBadge > 0 ? delegationBadge : undefined },
     { icon: 'chart', label: 'Laporan NOO', to: '/reports/noo' },
     ...(isManager(user) ? [{ icon: 'gear', label: 'Master Data', to: '/master' }] : []),
@@ -145,7 +178,7 @@ export default function Home() {
   }
 
   return (
-    <Screen>
+    <Screen className="home-screen">
       <div className="home-page">
       <div className="home-topbar">
       <button type="button" className="dots" aria-label="Menu" onClick={() => setSidebarOpen((v) => !v)}>
@@ -153,6 +186,7 @@ export default function Home() {
             <path d="M4 7h16M4 12h16M4 17h16" />
           </svg>
         </button>
+        <div className="ab-spacer" aria-hidden="true" />
         <div className="ab-title">Home</div>
         <div className="ab-actions">
         <button type="button" className="ab-icon ab-icon-accent" aria-label="Notifications" onClick={() => nav('/notifications')}>
@@ -229,7 +263,6 @@ export default function Home() {
           <div className="ar-total">{fmtRp(arTotal)}</div>
           <div className="ar-sub">
             {ar.customers_with_ar != null ? `${ar.customers_with_ar} customers · ` : ''}
-            Epicor AR Aging (read-only)
           </div>
         </div>
         <span className="ar-ic">
@@ -240,11 +273,27 @@ export default function Home() {
         </span>
       </div>
 
+      {data?.active_visit && (
+        <div className="activevisit" onClick={() => nav(`/canvassing/${data.active_visit.id}`)} role="button" tabIndex={0}>
+          <span className="av-ic">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" />
+            </svg>
+          </span>
+          <div className="av-body">
+            <div className="av-title">Kunjungan Aktif Belum Ditutup</div>
+            <div className="av-name">{data.active_visit.customer_name || '—'}</div>
+            <div className="av-dur">Durasi {String(Math.floor(elapsed / 60)).padStart(2, '0')}:{String(elapsed % 60).padStart(2, '0')}</div>
+          </div>
+          <span className="av-btn">Lanjutkan <ArrowIcon /></span>
+        </div>
+      )}
+
       <div className="pipecard">
         <div className="pipe-head">
-        <span className="cap-in">Pipeline Journey</span>
-          <span className="pipe-link" onClick={() => nav('/customers')} role="button" tabIndex={0}>
-            Detail →
+        <span className="cap-in">Sales Journey</span>
+        <span className="pipe-link" onClick={() => nav('/customers')} role="button" tabIndex={0}>
+            Detail <ArrowIcon />
           </span>
         </div>
         {loading ? (
@@ -266,32 +315,42 @@ export default function Home() {
       <div className="cap">Quick Actions</div>
       <div className="qa-stack">
         <button type="button" className="qa-btn-primary" onClick={() => nav('/leads/new')}>New Lead</button>
-        <button type="button" className="qa-btn-outline" onClick={() => nav('/visits')}>Sales Visit</button>
+        <button type="button" className="qa-btn-outline" onClick={() => nav('/checkin')}>Sales Visit</button>
       </div>
 
       <div className="cap cap-row">
         <span>TOP 10 Outstanding</span>
         <span className="pipe-link" onClick={() => nav('/ar')} role="button" tabIndex={0}>
-          Laporan →
+          Laporan <ArrowIcon />
         </span>
       </div>
-      <Card style={{ padding: '8px 10px' }}>
+      <Card style={{ padding: '4px 0' }}>
         {topAr.length === 0 ? (
           <div className="muted" style={{ fontSize: 12, padding: 8 }}>
             Belum ada data AR
           </div>
         ) : (
-          topAr.slice(0, 10).map((c) => (
-            <ListItem
-              key={c.id}
-              barColor={c.days_overdue > 60 ? 'var(--pink)' : c.days_overdue > 0 ? 'var(--amber)' : 'var(--green)'}
-              title={c.name || '—'}
-              subtitle={`${c.customer_code || ''}${c.customer_code ? ' · ' : ''}${c.days_overdue > 0 ? `aging ${c.days_overdue} hari` : 'belum jatuh tempo'
-                }`}
-              right={fmtRp(c.balance)}
-              onClick={() => nav(`/customers/${c.id}`)}
-            />
-          ))
+          topAr.slice(0, 10).map((c, i) => {
+            const aging = agingMeta(c.days_overdue)
+            const av = AR_AVATAR_TONES[i % AR_AVATAR_TONES.length]
+            return (
+              <div key={c.id} className="ar-row" onClick={() => nav(`/customers/${c.id}`)} role="button" tabIndex={0}>
+                <span className="ar-row-rank">{i + 1}</span>
+                <span className="ar-row-av" style={{ background: av.bg, color: av.fg }}>
+                  {initials(c.name)}
+                </span>
+                <div className="ar-row-main">
+                  <div className="ar-row-name">{c.name || '—'}</div>
+                  {aging.chip ? (
+                    <span className="ar-row-chip" style={{ background: aging.bg, color: aging.color }}>{aging.label}</span>
+                  ) : (
+                    <span className="ar-row-aging" style={{ color: aging.color }}>{aging.label}</span>
+                  )}
+                </div>
+                <div className="ar-row-amt">{fmtRp(c.balance)}</div>
+              </div>
+            )
+          })
         )}
       </Card>
 

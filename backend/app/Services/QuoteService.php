@@ -18,6 +18,8 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use App\Services\Epicor\EpicorQuoteHeaderService;
+use App\Services\Epicor\EpicorQuoteLineService;
 
 /**
  * Quotation (FDD 4.6). Baris dihitung dari Kg: pcs = Kg x 1000 / gramasi,
@@ -26,7 +28,7 @@ use Illuminate\Validation\ValidationException;
 class QuoteService
 {
     /** Poin 14: pilihan termin pembayaran yang valid. */
-    public const PAYMENT_TERMS = ['15D', '30D', '45D', 'COD'];
+    public const PAYMENT_TERMS = ['14D', '2D', '30D', '45D', '60D', '7D', 'CASH']; // TermsCode Epicor (FDD 4.5 B10)
 
     private const HEADER_FIELDS = [
         'lead_id',
@@ -42,14 +44,16 @@ class QuoteService
         'notes',
         'currency',
         'client_uuid',
+        'epicor_quote_num',
+        'sync_status',
     ];
 
     private const WITH = [
         'lead:id,business_name,stage,win_loss,task_set_id',
         'customer:id,name,customer_code',
-        'salesperson:id,name',
+        'salesperson:id,name,territory',
         'sample:id,flavor_variant,version,qty,product_group',
-        'lines.product:id,part_num,description,epicor_part_num,product_group,revision',
+        'lines.product:id,part_num,description,epicor_part_num,product_group,revision,moq_kg',
         'lines.packaging',
         'competitors',
         'order:id,quote_id,order_number',
@@ -97,6 +101,11 @@ class QuoteService
             }
         }
 
+        // Customer ikut prospek bila tidak dikirim (jalur ensureDraftForLead dan Quote otomatis).
+        if (blank($data['customer_id'] ?? null) && ! empty($data['lead_id'])) {
+            $data['customer_id'] = Lead::whereKey($data['lead_id'])->value('customer_id');
+        }
+
         return DB::transaction(function () use ($data, $lines, $user) {
             $quote = Quote::create([
                 ...Arr::only($data, self::HEADER_FIELDS),
@@ -105,6 +114,10 @@ class QuoteService
                 'status' => Quote::DRAFT,
                 'entry_date' => now()->toDateString(),
             ]);
+
+            if (blank($quote->customer_po)) {
+                $quote->update(['customer_po' => $this->poNumberFor($quote)]);
+            }
 
             $this->replaceLines($quote, $lines);
             $this->auditLogService->log($user->id, 'quote.create', Quote::class, $quote->id, null, $quote->toArray());
@@ -115,9 +128,13 @@ class QuoteService
 
     public function update(Quote $quote, array $data, User $user): Quote
     {
-        $this->assertOpen($quote);
+        if ($quote->status === Quote::LOST) {
+            throw ValidationException::withMessages(['quote' => ['Quotation sudah ditutup (Lost) dan tidak bisa diubah.']]);
+        }
+        app(EpicorQuoteHeaderService::class)->push($quote, $data);
         $old = $quote->toArray();
-        $quote->update(Arr::only($data, array_diff(self::HEADER_FIELDS, ['client_uuid', 'lead_id'])));
+        $quote->update(Arr::only($data, array_diff(self::HEADER_FIELDS, ['client_uuid', 'lead_id', 'epicor_quote_num', 'sync_status'])));
+        app(EpicorQuoteHeaderService::class)->pull($quote);
         $this->auditLogService->log($user->id, 'quote.update', Quote::class, $quote->id, $old, $quote->fresh()->toArray());
 
         return $quote->load(self::WITH);
@@ -128,7 +145,7 @@ class QuoteService
     {
         $this->assertOpen($quote);
 
-        return DB::transaction(function () use ($quote, $lines) {
+        $saved = DB::transaction(function () use ($quote, $lines) {
             $quote->lines()->delete();
 
             $subtotal = 0.0;
@@ -137,7 +154,10 @@ class QuoteService
             foreach (array_values($lines) as $i => $line) {
                 if (! empty($line['product_id'])) {
                     $product = Product::findOrFail($line['product_id']);
-                } else {
+                    } elseif (empty($line['sample_id']) && filled($line['part_num'] ?? null)) {
+                        // Line Detail kosong (FDD 4.6 B09): Part/Rev diketik; pakai produk yang ada atau buat produk custom.
+                        $product = $this->productFromTyped($line, $i);
+                    } else {
                     // Add Line (dokumen hal. 35): Line baru dari sample yang disetujui; sample harus milik prospek ini.
                     $sample = ProductSample::where('id', $line['sample_id'] ?? 0)->where('lead_id', $quote->lead_id)->first();
                     if (! $sample) {
@@ -158,12 +178,8 @@ class QuoteService
                     }
                 }
 
+                // FDD 4.7 B13: Package Size boleh kosong (gramasi 0); Qty Converted 0 sampai Package Size diisi.
                 $gramasi = $packaging ? (float) $packaging->gramasi_gr : (float) ($line['gramasi_gr'] ?? 0);
-                if ($gramasi <= 0) {
-                    throw ValidationException::withMessages([
-                        "lines.{$i}.gramasi_gr" => ['Pilih kemasan atau isi gramasi (gr per pcs).'],
-                    ]);
-                }
 
                 $kg = (float) $line['qty_kg'];
 
@@ -174,7 +190,7 @@ class QuoteService
                     ]);
                 }
 
-                $pcs = $this->packaging->kgToPcs($kg, $gramasi);
+                $pcs = $gramasi > 0 ? $this->packaging->kgToPcs($kg, $gramasi) : 0;
                 // Dokumen hal. 34: Qty Converted (PCS) otomatis dari Qty Order ÷ Packaging, tetapi boleh ditimpa
                 // bila jumlah kemasan sebenarnya berbeda.
                 if (isset($line['qty_pcs']) && (float) $line['qty_pcs'] > 0) {
@@ -195,7 +211,7 @@ class QuoteService
                 $created = QuoteLine::create([
                     'quote_id' => $quote->id,
                     'product_id' => $product->id,
-                    'description' => $product->description,
+                    'description' => filled($line['description'] ?? null) ? $line['description'] : $product->description,
                     'qty_kg' => $kg,
                     'packaging_id' => $packaging?->id,
                     'gramasi_gr' => $gramasi,
@@ -208,11 +224,13 @@ class QuoteService
                     'disc3_percent' => $disc3,
                     'disc4_percent' => $disc4,
                     'line_total' => $lineTotal,
-                    ]);
-    
-                    if (! empty($line['sample_id'])) {
-                        QuoteLine::whereKey($created->id)->update(['product_sample_id' => $line['sample_id']]);
-                    }
+                    'notes' => filled($line['notes'] ?? null) ? $line['notes'] : null,
+                    'prod_code' => filled($line['prod_code'] ?? null) ? strtoupper(trim($line['prod_code'])) : null,
+                ]);
+
+                if (! empty($line['sample_id'])) {
+                    QuoteLine::whereKey($created->id)->update(['product_sample_id' => $line['sample_id']]);
+                }
 
                 $subtotal += $gross;
                 $total += $lineTotal;
@@ -226,6 +244,41 @@ class QuoteService
 
             return $quote->load(self::WITH);
         });
+
+        app(EpicorQuoteLineService::class)->push($saved);
+
+        return $saved;
+    }
+
+    /** Produk dari Part/Rev yang diketik di Line Detail: pakai yang ada, atau buat produk custom. */
+    private function productFromTyped(array $line, int $i): Product
+    {
+        $part = trim((string) $line['part_num']);
+        $rev = filled($line['revision'] ?? null) ? (int) $line['revision'] : 1;
+
+        $existing = Product::where('part_num', $part)->where('revision', $rev)->first()
+            ?? Product::where('epicor_part_num', $part)->first();
+        if ($existing) {
+            return $existing;
+        }
+
+        $base = Product::query()->first();
+        if (! $base) {
+            throw ValidationException::withMessages(["lines.{$i}.part_num" => ['Belum ada produk yang bisa dijadikan dasar produk custom.']]);
+        }
+
+        $product = $base->replicate();
+        $product->part_num = $part;
+        $product->epicor_part_num = null;
+        $product->description = filled($line['description'] ?? null) ? $line['description'] : $part;
+        $product->product_group = $line['product_group'] ?? null;
+        $product->revision = $rev;
+        $product->price = 0;
+        $product->moq_kg = null;
+        $product->last_sync_at = null;
+        $product->save();
+
+        return $product;
     }
 
     public function markQuoted(Quote $quote, User $user): Quote
@@ -312,7 +365,7 @@ class QuoteService
         // Poin 18/20: kode produk tiap baris harus sudah teregister (epicor_part_num terisi)
         // sebelum penawaran bisa dijadikan order — mencegah order jalan dengan produk yang masih
         // placeholder sample ("Barangnya ini belum teregister belum?" — hasil meeting Okt 2026).
-        $unregistered = $quote->lines->filter(fn (QuoteLine $l) => $l->product && ! $l->product->epicor_part_num);
+        $unregistered = $quote->lines->filter(fn(QuoteLine $l) => $l->product && ! $l->product->epicor_part_num);
         if ($unregistered->isNotEmpty()) {
             $hints = $unregistered->map(function (QuoteLine $l) {
                 $group = $l->product->product_group ? " (product group: {$l->product->product_group})" : '';
@@ -359,7 +412,7 @@ class QuoteService
                 'distributor_customer_id' => ($data['destination'] ?? 'HO') === 'DISTRIBUTOR'
                     ? ($data['distributor_customer_id'] ?? null)
                     : null,
-                    'notes' => 'Dari quotation ' . $quote->quote_number,
+                'notes' => 'Dari quotation ' . $quote->quote_number,
             ], $orderLines, $user);
 
             $quote->update([
@@ -372,6 +425,46 @@ class QuoteService
 
             return $order;
         });
+    }
+
+    /** FDD 4.10 B04 dan 4.11: Order dibuat Epicor (Task QWIN CreateOrder); nomor dan total dibaca dari Epicor. */
+    public function createEpicorOrder(Quote $quote): array
+    {
+        if ($quote->status === Quote::LOST) {
+            throw ValidationException::withMessages(['quote' => ['Quotation sudah ditutup (Lost).']]);
+        }
+        if (blank($quote->epicor_quote_num)) {
+            throw ValidationException::withMessages(['quote' => ['Quotation belum tersinkron ke Epicor.']]);
+        }
+
+        $quote->loadMissing('lines.product');
+        if ($quote->lines->isEmpty()) {
+            throw ValidationException::withMessages(['quote' => ['Quotation belum punya baris.']]);
+        }
+        $bad = $quote->lines->filter(fn(QuoteLine $l) => $l->product && ! $l->product->epicor_part_num);
+        if ($bad->isNotEmpty()) {
+            throw ValidationException::withMessages([
+                'create_order' => ['Order belum bisa dibuat, Part belum terdaftar: ' . $bad->map(fn(QuoteLine $l) => $l->product->part_num)->unique()->implode(', ') . '.'],
+            ]);
+        }
+
+        set_time_limit(240);
+        $num = (int) $quote->epicor_quote_num;
+        $orders = app(\App\Services\Epicor\EpicorOrderService::class);
+
+        try {
+            $req = $orders->requestOrder($num);
+            $order = $orders->findOrder($num, $req['since']);
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::error('Create Order: gagal di Epicor', ['quote' => $num, 'error' => $e->getMessage()]);
+            throw ValidationException::withMessages(['create_order' => ['Gagal membuat Order di Epicor. ' . $e->getMessage()]]);
+        }
+
+        if (! $order) {
+            throw ValidationException::withMessages(['create_order' => ['Order sudah diminta ke Epicor, tetapi nomornya belum terbaca. Buka halaman ini lagi beberapa saat lagi.']]);
+        }
+
+        return $order + ['already_created' => ! $req['created']];
     }
 
     /** Quoted otomatis (dokumen hal. 32): tanggal Quoted = hari ini dan Expires = +14 hari, bila belum terisi. */
@@ -437,22 +530,24 @@ class QuoteService
     public function searchProducts(array $filters = []): array
     {
         $products = Product::query()
-            ->select(['id', 'part_num', 'description', 'epicor_part_num', 'product_group', 'revision', 'price'])
-            ->when(! empty($filters['id']), fn ($q) => $q->where('id', $filters['id']))
-            ->when(! empty($filters['registered']), fn ($q) => $q->whereNotNull('epicor_part_num'))
-            ->when(! empty($filters['product_group']), fn ($q) => $q->where('product_group', $filters['product_group']))
-            ->when(! empty($filters['q']), fn ($q) => $q->where(fn ($w) => $w
-                ->where('part_num', 'like', '%'.$filters['q'].'%')
-                ->orWhere('description', 'like', '%'.$filters['q'].'%')))
+            ->select(['id', 'part_num', 'description', 'epicor_part_num', 'product_group', 'revision', 'price', 'moq_kg', 'batch_no', 'expiry_date'])
+            ->when(! empty($filters['id']), fn($q) => $q->where('id', $filters['id']))
+            ->when(! empty($filters['registered']), fn($q) => $q->whereNotNull('epicor_part_num'))
+            ->when(! empty($filters['product_group']), fn($q) => $q->where('product_group', $filters['product_group']))
+            ->when(! empty($filters['q']), fn($q) => $q->where(fn($w) => $w
+                ->where('part_num', 'like', '%' . $filters['q'] . '%')
+                ->orWhere('description', 'like', '%' . $filters['q'] . '%')))
             ->orderBy('product_group')
             ->orderBy('part_num')
             ->limit(30)
             ->get();
 
-        return [
-            'groups' => Product::query()->whereNotNull('product_group')->distinct()->orderBy('product_group')->pluck('product_group'),
-            'products' => $products,
-        ];
+            return [
+                'groups' => Product::query()->whereNotNull('product_group')->distinct()->orderBy('product_group')->pluck('product_group'),
+                'products' => $products,
+                // FDD 4.7 B01: daftar Product Group Epicor untuk dropdown Line Detail (kunci `groups` lokal tetap).
+                'prod_groups' => app(EpicorQuoteLineService::class)->prodGroups(),
+            ];
     }
 
     /** Tiap Line yang bertaut ke sample menampilkan "Pulled from Follow Up Sample N" (atribut source_followup). */
@@ -492,7 +587,7 @@ class QuoteService
 
         return Product::where('part_num', $s->part)
             ->whereNotNull('epicor_part_num')
-            ->when($s->rev, fn ($q) => $q->where('revision', $s->rev))
+            ->when($s->rev, fn($q) => $q->where('revision', $s->rev))
             ->first();
     }
 
@@ -504,11 +599,11 @@ class QuoteService
             return $registered;
         }
 
-        $part = $s->part ?: 'SAMPLE-'.$s->id;
+        $part = $s->part ?: 'SAMPLE-' . $s->id;
 
         $existing = Product::where('part_num', $part)
             ->whereNull('epicor_part_num')
-            ->when($s->rev, fn ($q) => $q->where('revision', $s->rev), fn ($q) => $q->whereNull('revision'))
+            ->when($s->rev, fn($q) => $q->where('revision', $s->rev), fn($q) => $q->whereNull('revision'))
             ->first();
         if ($existing) {
             return $existing;
@@ -555,6 +650,80 @@ class QuoteService
         $line->update(['product_id' => $product->id]);
 
         return $quote->load(self::WITH);
+    }
+
+    /** FDD 4.10 B09: ikat Line ke Part master Epicor (produk lokal dicari atau dibuat), lalu dorong ke Epicor. */
+    public function bindEpicorPart(Quote $quote, int $lineId, string $partNum): Quote
+    {
+        if ($quote->status === Quote::LOST) {
+            throw ValidationException::withMessages(['quote' => ['Quotation sudah ditutup (Lost) dan tidak bisa diubah.']]);
+        }
+
+        $line = $quote->lines()->whereKey($lineId)->first();
+        if (! $line) {
+            throw ValidationException::withMessages(['line' => ['Baris tidak ditemukan.']]);
+        }
+
+        $part = app(\App\Services\Epicor\EpicorPartService::class)->find($partNum);
+        if (! $part) {
+            throw ValidationException::withMessages(['part_num' => ['Part tidak ditemukan atau tidak aktif di Epicor.']]);
+        }
+
+        $pn = $part['part_num'];
+        $product = Product::where('epicor_part_num', $pn)->first()
+            ?? Product::where('part_num', $pn)->where('revision', 1)->first();
+
+        if ($product && blank($product->epicor_part_num)) {
+            $product->forceFill(['epicor_part_num' => $pn])->save();
+        }
+
+        if (! $product) {
+            $base = Product::query()->first();
+            if (! $base) {
+                throw ValidationException::withMessages(['part_num' => ['Belum ada produk yang bisa dijadikan dasar produk Part.']]);
+            }
+
+            $product = $base->replicate();
+            $product->part_num = $pn;
+            $product->epicor_part_num = $pn;
+            $product->description = $part['description'] !== '' ? $part['description'] : $pn;
+            $product->product_group = $part['product_group'] !== '' ? $part['product_group'] : null;
+            $product->revision = 1;
+            $product->price = 0;
+            $product->moq_kg = null;
+            $product->last_sync_at = now();
+            $product->save();
+        }
+
+        // Data Line mengikuti Part baru; deskripsi, Product Group, dan harga lama berasal dari Part sementara.
+        $old = ['product_id' => $line->product_id, 'description' => $line->description, 'prod_code' => $line->prod_code, 'unit_price' => $line->unit_price];
+        $line->forceFill([
+            'product_id' => $product->id,
+            'description' => $product->description,
+            'prod_code' => null,
+        ])->save();
+
+        try {
+            app(EpicorQuoteLineService::class)->push($this->find($quote->id));
+        } catch (\Throwable $e) {
+            $line->forceFill($old)->save();
+            throw $e;
+        }
+
+        return $this->find($quote->id);
+    }
+
+    /** Nomor PO otomatis (Figma hal. 33, contoh "PO-RSM-1104"): PO-<inisial nama customer, maks 3 huruf>-<1000 + nomor Quote>. */
+    public function poNumberFor(Quote $quote): string
+    {
+        $quote->loadMissing(['lead:id,business_name', 'customer:id,name']);
+        $name = $quote->customer?->name ?? $quote->lead?->business_name ?? '';
+        $initials = collect(preg_split('/\s+/', trim($name), -1, PREG_SPLIT_NO_EMPTY))
+            ->map(fn($w) => mb_strtoupper(mb_substr($w, 0, 1)))
+            ->take(3)
+            ->implode('');
+
+        return 'PO-' . ($initials ?: 'QUO') . '-' . (1000 + $quote->id);
     }
 
     public function nextNumber(): string

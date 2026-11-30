@@ -12,6 +12,8 @@ export const getLeads = (params = {}) => {
 
 export const createLead = (payload) => apiPost('/leads', payload).then(unwrap)
 
+export const getNextLeadNumber = () => apiGet('/leads/next-number').then(unwrap)
+
 export const getLead = (id) => apiGet(`/leads/${id}`).then(unwrap)
 
 export const updateLead = (id, payload) => apiPatch(`/leads/${id}`, payload).then(unwrap)
@@ -31,6 +33,17 @@ export const getLeadTasks = (params = {}) => {
 
 export const updateLeadTask = (id, payload) => apiPatch(`/lead-tasks/${id}`, payload).then(unwrap)
 
+export const getLeadTasksOf = (leadId) => apiGet(`/leads/${leadId}/tasks`).then(unwrap)
+
+export const bindQuoteLinePart = (quoteId, lineId, partNum) =>
+  apiPost('/quotes/' + quoteId + '/lines/' + lineId + '/part', { part_num: partNum }).then(unwrap)
+
+export const createOrderFromQuote = (quoteId, body = {}) =>
+  apiPost(`/quotes/${quoteId}/convert-to-order`, body).then(unwrap)
+
+export const createEpicorOrder = (quoteId) =>
+  apiPost('/quotes/' + quoteId + '/epicor-order', {}).then(unwrap)
+
 export const concludeLeadTask = (id, payload) =>
   apiPost(`/lead-tasks/${id}/conclude`, payload).then(unwrap)
 
@@ -39,10 +52,18 @@ export const getTaskTemplates = (params = {}) => {
   return apiGet(`/task-templates${q ? `?${q}` : ''}`).then(unwrap)
 }
 
+
+export const getTaskReasons = (conclusion) =>
+  apiGet(`/task-reasons?conclusion=${encodeURIComponent(conclusion)}`).then(unwrap)
+
 export const createJourneyEntry = (leadId, payload) =>
   apiPost(`/leads/${leadId}/journey-entries`, payload).then(unwrap)
 
 export const getVisit = (id) => apiGet(`/visits/${id}`).then(unwrap)
+
+export const getVisitTimeline = (id) => apiGet(`/visits/${id}/timeline`).then(unwrap)
+
+export const getVisitsDaily = (date) => apiGet(`/visits/daily?date=${encodeURIComponent(date)}`).then(unwrap)
 
 // --- Kemasan, strata, kompetitor ---
 export const getProductPackagings = (params = {}) => {
@@ -57,6 +78,23 @@ export const getDiscountStrata = (params = {}) => {
 
 export const getCompetitors = () => apiGet('/competitors').then(unwrap)
 
+export const getCustomerContacts = (id) => apiGet(`/customers/${id}/contacts`).then(unwrap)
+export const updateCustomerContact = (id, contactId, payload) => apiPatch(`/customers/${id}/contacts/${contactId}`, payload).then(unwrap)
+
+export const createCustomerContact = (id, payload) => apiPost(`/customers/${id}/contacts`, payload).then(unwrap)
+
+export const getCustomerShipTos = (id) => apiGet(`/customers/${id}/ship-tos`).then(unwrap)
+
+export const createCustomerShipTo = (id, payload) => apiPost(`/customers/${id}/ship-tos`, payload).then(unwrap)
+
+export const setCustomerShipToPrimary = (id, shipToId) => apiPost(`/customers/${id}/ship-tos/${shipToId}/primary`, {}).then(unwrap)
+
+export const getCustomerArSummary = (id) => apiGet(`/customers/${id}/ar-summary`).then(unwrap)
+
+export const updateCompetitor = (id, payload) => apiPatch(`/competitors/${id}`, payload).then(unwrap)
+export const updateQuoteCompetitor = (id, competitorId, payload) =>
+  apiPatch(`/quotes/${id}/competitors/${competitorId}`, payload).then(unwrap)
+
 // --- Master data (admin / supervisor) ---
 export const createProductPackaging = (payload) => apiPost('/product-packagings', payload).then(unwrap)
 export const updateProductPackaging = (id, payload) => apiPatch(`/product-packagings/${id}`, payload).then(unwrap)
@@ -65,6 +103,7 @@ export const deleteProductPackaging = (id) => apiDelete(`/product-packagings/${i
 export const createDiscountStratum = (payload) => apiPost('/discount-strata', payload).then(unwrap)
 export const updateDiscountStratum = (id, payload) => apiPatch(`/discount-strata/${id}`, payload).then(unwrap)
 export const deleteDiscountStratum = (id) => apiDelete(`/discount-strata/${id}`).then(unwrap)
+
 
 export const getCodeMappings = (params = {}) => {
   const q = new URLSearchParams(params).toString()
@@ -79,6 +118,7 @@ export const getUsers = (params = {}) => {
   return apiGet(`/users${q ? `?${q}` : ''}`).then(unwrap)
 }
 export const createUser = (payload) => apiPost('/users', payload).then(unwrap)
+export const getAssignableUsers = () => apiGet('/assignable-users').then(unwrap)
 export const updateUser = (id, payload) => apiPatch(`/users/${id}`, payload).then(unwrap)
 
 // --- Delegasi & laporan NOO ---
@@ -150,6 +190,8 @@ export const getPicTargets = (customerId) => apiGet(`/customers/${customerId}/pi
 
 export const saveQuoteHeader = (id, payload) => apiPost(`/quotes/${id}/header`, payload).then(unwrap)
 
+export const getSalesReps = () => apiGet('/sales-reps').then(unwrap)
+
 export const getQuotePdf = (id) => apiGet(`/quotes/${id}/pdf`).then(unwrap)
 
 export const saveQuoteLines = (id, lines) => apiPost(`/quotes/${id}/lines/replace`, { lines }).then(unwrap)
@@ -161,6 +203,9 @@ export const searchQuoteProducts = (quoteId, params = {}) => {
   return apiGet(`/quotes/${quoteId}/product-search${qs ? `?${qs}` : ''}`).then(unwrap)
 }
 
+export const getQuoteEpicorParts = (quoteId, productGroup) =>
+  apiGet('/quotes/' + quoteId + '/epicor-parts' + (productGroup ? '?product_group=' + encodeURIComponent(productGroup) : '')).then(unwrap)
+
 export const getLeadPromos = (leadId) => apiGet(`/leads/${leadId}/promos`).then(unwrap)
 
 export const applyLeadPromo = (leadId, payload) => apiPost(`/leads/${leadId}/promos`, payload).then(unwrap)
@@ -168,6 +213,10 @@ export const applyLeadPromo = (leadId, payload) => apiPost(`/leads/${leadId}/pro
 export const removeLeadPromo = (leadId, promoRef) => apiPost(`/leads/${leadId}/promos/remove`, { promo_ref: promoRef }).then(unwrap)
 
 export const getCashAdvanceNotifications = () => apiGet('/cash-advance/notifications').then(unwrap)
+
+export const getNotifications = () => apiGet('/notifications').then(unwrap)
+export const markNotificationRead = (id) => apiPost(`/notifications/${id}/read`, {}).then(unwrap)
+export const markAllNotificationsRead = () => apiPost('/notifications/read-all', {}).then(unwrap)
 export const markCashAdvanceRead = (id) => apiPost(`/cash-advance/notifications/${id}/read`, {}).then(unwrap)
 export const markAllCashAdvanceRead = () => apiPost('/cash-advance/notifications/read-all', {}).then(unwrap)
 
@@ -182,6 +231,8 @@ export const getInventory = (params = {}) => {
   const q = new URLSearchParams(params).toString()
   return apiGet(`/inventory${q ? `?${q}` : ''}`).then(unwrap)
 }
+
+export const getProductInventory = (productId) => apiGet(`/inventory/products/${productId}`).then(unwrap)
 
 export const getProducts = (params = {}) => {
   const q = new URLSearchParams(params).toString()
@@ -248,12 +299,63 @@ export const createOrder = (payload) => apiPost('/orders', payload).then(unwrap)
 
 export const getOrderTracker = (id) => apiGet(`/orders/${id}/tracker`).then(unwrap)
 
+export const getOrder = (id) => apiGet(`/orders/${id}`).then(unwrap)
+
+export const getEpicorOrder = (orderNum) => apiGet(`/epicor-orders/${orderNum}`).then(unwrap)
+
+export const getEpicorTotals = (orderNum) => apiGet(`/epicor-orders/${orderNum}/totals`).then(unwrap)
+
+export const getEpicorFlow = (orderNum) => apiGet(`/epicor-orders/${orderNum}/flow`).then(unwrap)
+
+export const getQuoteEpicorOrders = (id) => apiGet('/quotes/' + id + '/epicor-orders').then(unwrap)
+
+export const getEpicorOrderLinks = (orderNum) => apiGet('/epicor-orders/' + orderNum + '/links').then(unwrap)
+
+export const getCustomerActivitySummary = (id) => apiGet('/customers/' + id + '/activity-summary').then(unwrap)
+
+export const getCustomerOrders = (id) => apiGet('/customers/' + id + '/orders-list').then(unwrap)
+
+export const getCustomerShipments = (id) => apiGet('/customers/' + id + '/shipments-list').then(unwrap)
+
+export const getCustomerInvoices = (id) => apiGet('/customers/' + id + '/invoices-list').then(unwrap)
+
+export const getCustomerPayments = (id) => apiGet('/customers/' + id + '/payments-list').then(unwrap)
+
+export const getCustomerRma = (id) => apiGet('/customers/' + id + '/rma-list').then(unwrap)
+export const getCustomerCases = (id) => apiGet('/customers/' + id + '/cases-list').then(unwrap)
+
+export const getEpicorTerms = () => apiGet('/epicor-terms').then(unwrap)
+export const saveEpicorOrder = (orderNum, body) => apiPost('/epicor-orders/' + orderNum + '/header', body).then(unwrap)
+
+export const getEpicorLine = (orderNum, lineId) => apiGet(`/epicor-orders/${orderNum}/lines/${lineId}`).then(unwrap)
+export const getEpicorLineOptions = () => apiGet('/epicor-line-options').then(unwrap)
+export const getEpicorPartUoms = (partNum) => apiGet(`/epicor-part-uoms?part_num=${encodeURIComponent(partNum)}`).then(unwrap)
+// lineId = nomor baris, atau "new" untuk baris baru; body.preview = true menghitung ulang tanpa menyimpan
+export const saveEpicorLine = (orderNum, lineId, body) => apiPost(`/epicor-orders/${orderNum}/lines/${lineId}`, body).then(unwrap)
+
+export const getEpicorReleases = (orderNum, lineId) => apiGet(`/epicor-orders/${orderNum}/lines/${lineId}/releases`).then(unwrap)
+export const getEpicorRelease = (orderNum, lineId, relId) => apiGet(`/epicor-orders/${orderNum}/lines/${lineId}/releases/${relId}`).then(unwrap)
+// relId = nomor Release, atau "new" untuk Release baru
+export const saveEpicorRelease = (orderNum, lineId, relId, body) => apiPost(`/epicor-orders/${orderNum}/lines/${lineId}/releases/${relId}`, body).then(unwrap)
+export const searchEpicorParts = (params = {}) => apiGet(`/epicor-part-search?${new URLSearchParams(params).toString()}`).then(unwrap)
+
+export const updateOrderLine = (orderId, lineId, payload) => apiPatch(`/orders/${orderId}/lines/${lineId}`, payload).then(unwrap)
+
+export const getOrderDeposits = (orderId) => apiGet(`/orders/${orderId}/deposits`).then(unwrap)
+
 export const getAging = (params = {}) => {
   const q = new URLSearchParams(params).toString()
   return apiGet(`/ar/aging${q ? `?${q}` : ''}`).then(unwrap)
 }
 
 export const createPayment = (payload) => apiPost('/payments', payload).then(unwrap)
+
+export const createPaymentForm = (formData) => apiForm('/payments', formData).then(unwrap)
+
+export const getPayments = (params = {}) => {
+  const q = new URLSearchParams(params).toString()
+  return apiGet(`/payments${q ? `?${q}` : ''}`).then(unwrap)
+}
 
 export const getExpenses = (params = {}) => {
   const q = new URLSearchParams(params).toString()
@@ -452,15 +554,35 @@ export async function getCashAdvanceSummary(month) {
   return res.data
 }
 
+export async function getCashAdvanceDocuments(month, direction, operationType) {
+  const params = new URLSearchParams({ month, direction })
+  if (operationType) params.set('operation_type', operationType)
+  const res = await apiGet(`/cash-advance/documents?${params.toString()}`)
+  return res.data
+}
+
 export async function getCashAdvanceCategories(month) {
   const res = await apiGet(`/cash-advance/categories?month=${encodeURIComponent(month)}`)
   return res.data
 }
 
-export async function getCashAdvanceDocuments(month, direction, operationType) {
-  const params = new URLSearchParams({ month, direction })
-  if (operationType) params.set('operation_type', operationType)
-  const res = await apiGet(`/cash-advance/documents?${params.toString()}`)
+export async function getCashAdvanceReceiptNotifications() {
+  const res = await apiGet('/cash-advance/receipt-notifications')
+  return res.data
+}
+
+export async function markCashAdvanceReceiptsViewed() {
+  const res = await apiPost('/cash-advance/receipt-notifications/mark-viewed', {})
+  return res.data
+}
+
+export async function getNextCashDocument() {
+  const res = await apiGet('/cash-advance/issues/next-document')
+  return res.data
+}
+
+export async function getCashAdvanceDocument(cashDocument) {
+  const res = await apiGet(`/cash-advance/documents/${encodeURIComponent(cashDocument)}`)
   return res.data
 }
 
@@ -475,7 +597,31 @@ export async function retryCashAdvanceAttachments(issueId, formData) {
 }
 
 export async function searchCustomersForPicker(q) {
-  const res = await apiGet(`/customers?search=${encodeURIComponent(q)}`)
+  const res = await apiGet(`/customers?q=${encodeURIComponent(q)}`)
+  return res.data?.data || []
+}
+
+export async function getSalesCashDeskAdmin() {
+  const res = await apiGet('/admin/sales-cash-desk')
   return res.data
 }
+
+export async function searchEpicorCashDesks(q = '') {
+  const res = await apiGet(`/admin/sales-cash-desk/search-epicor?q=${encodeURIComponent(q)}`)
+  return res.data
+}
+
+export async function saveSalesCashDeskMap(payload) {
+  const res = await apiPost('/admin/sales-cash-desk', payload)
+  return res.data
+}
+
+export async function deleteSalesCashDeskMap(id) {
+  const res = await apiDelete(`/admin/sales-cash-desk/${id}`)
+  return res.data
+}
+
+export const getCustomerActivityDates = () => apiGet('/customers/activity-dates').then(unwrap)
+
+
 

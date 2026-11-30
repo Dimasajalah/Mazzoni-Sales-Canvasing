@@ -1,0 +1,20 @@
+/* frontend/src/styles/partselect.css — Figma 09o Part Resolve List 2 */
+.ps-bar{ display:flex; align-items:center; gap:10px; margin:0 0 9px; padding:13px 12px; box-sizing:border-box; background:#fff; border:1px solid #E9E2D3; border-radius:12px; }
+.ps-selw{ position:relative; flex:1; min-width:0; }
+.ps-selw svg{ position:absolute; right:10px; top:50%; transform:translateY(-50%); pointer-events:none; }
+.ps-sel{ width:100%; height:36px; padding:0 30px 0 12px; box-sizing:border-box; appearance:none; -webkit-appearance:none; border:1px solid #E5E7EB; border-radius:8px; background:#fff; font-family:inherit; font-size:12.5px; font-weight:700; color:#1A1F2B; }
+.ps-sel.ph{ color:#9C9487; }
+.ps-go{ flex:none; display:grid; place-items:center; width:40px; height:33px; border:0; border-radius:25px; background:#F7F5F0; cursor:pointer; }
+.ps-count{ margin:0 2px 9px; text-align:right; font-size:13px; font-weight:400; color:#000; }
+.ps-row{ display:flex; align-items:center; gap:12px; width:100%; height:57px; margin:0 0 9px; padding:0 13px; box-sizing:border-box; text-align:left; background:#fff; border:1px solid #E5E7EB; border-radius:10px; font-family:inherit; cursor:pointer; }
+.ps-row.on{ background:#EEF2FF; border-color:#1E4FD6; }
+.ps-dot{ flex:none; display:grid; place-items:center; width:20px; height:20px; box-sizing:border-box; border:1px solid #D6CFC0; border-radius:50%; }
+.ps-row.on .ps-dot{ width:18px; height:18px; margin:0 1px; border:0; background:#1E4FD6; }
+.ps-main{ flex:1; min-width:0; display:block; }
+.ps-code{ display:block; font-size:14px; font-weight:400; color:#000; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.ps-desc{ display:block; margin-top:3px; font-size:10.5px; font-weight:400; color:#6B7280; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.ps-row.on .ps-desc{ color:#3747B5; }
+.ps-empty{ margin:18px 0 0; text-align:center; font-size:12px; color:#9C9487; }
+.ps-foot{ margin:14px 0 6px; text-align:center; font-size:9.5px; line-height:1.5; font-weight:400; color:#9C9487; }
+.ps-select{ display:block; width:100%; height:43px; border:0; border-radius:10px; background:#1F8A4C; font-family:inherit; font-size:14px; font-weight:700; color:#fff; cursor:pointer; }
+.ps-select:disabled{ background:#9CA3AF; cursor:default; }

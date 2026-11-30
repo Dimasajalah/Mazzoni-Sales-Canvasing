@@ -1,0 +1,33 @@
+/* ===== Create Opportunity (dokumen hal. 33-34) ===== */
+.co-head{ display:flex; justify-content:space-between; align-items:flex-start; gap:12px; }
+.co-title{ font-size:16px; font-weight:800; color:#16222B; }
+.co-x{ flex:none; width:18px; height:18px; display:grid; place-items:center; border:none; background:none; padding:0; color:#9C9487; cursor:pointer; }
+.co-sub{ margin:4px 0 14px; font-size:12px; color:#6B7280; }
+
+.co-cust{ display:flex; align-items:center; gap:10px; padding:10px 12px; border-radius:12px; background:#FFFFFF; border:1px solid #E5E7EB; margin-bottom:16px; }
+span.co-cust-ic.co-cust-ic{ flex:none; width:40px; height:40px; border-radius:11px; background:#FEECEE; display:grid; place-items:center; font-size:13px; font-weight:800; color:#D1283F; margin-top:0; }
+.co-cust small{ display:block; font-size:9px; font-weight:700; letter-spacing:.3px; text-transform:uppercase; color:#9C9487; }
+.co-cust b{ display:block; margin-top:1px; font-size:12.5px; font-weight:800; color:#1A1F2B; }
+.co-cust span{ display:block; margin-top:1px; font-size:10px; color:#6B7280; }
+
+.co-field{ margin-bottom:16px; }
+.co-field label{ display:block; margin-bottom:8px; font-size:10.5px; font-weight:700; letter-spacing:.3px; text-transform:uppercase; color:#9C9487; }
+.co-opp-box{ display:flex; align-items:center; justify-content:space-between; padding:12px 14px; border-radius:10px; border:1px solid #E5E7EB; background:#FFFFFF; }
+.co-opp-box span:first-child{ font-size:13px; font-weight:600; color:#1A1F2B; }
+.co-opp-auto{ font-size:13px; color:#9C9487; }
+
+.co-opp-box{ display:flex; align-items:center; justify-content:space-between; padding:12px 14px; border-radius:10px; border:1px solid #E5E7EB; background:#FFFFFF; }
+.co-opp-box span:first-child{ font-size:13px; font-weight:600; color:#1A1F2B; }
+.co-opp-auto{ font-size:13px; color:#9C9487; }
+
+.co-taskset-row{ display:flex; gap:10px; }
+.co-taskset-btn{ flex:1; display:flex; flex-direction:column; align-items:center; gap:3px; padding:12px; border-radius:12px; border:1px solid #E5E7EB; background:#FFFFFF; color:#6B7280; font:inherit; font-size:12.5px; font-weight:800; cursor:pointer; }
+.co-taskset-btn.on{ background:#EEF2FF; border-color:#1E4FD6; color:#1E4FD6; }
+
+.co-create{ display:flex; align-items:center; justify-content:center; gap:6px; padding:13px; border-radius:12px; border:none; background:#D1283F; color:#FFFFFF; font-size:13px; font-weight:800; cursor:pointer; font-family:inherit; }
+.co-create:disabled{ opacity:.55; cursor:not-allowed; }
+.co-create{ display:flex; align-items:center; justify-content:center; gap:6px; padding:13px; border-radius:12px; border:none; background:#D1283F; color:#FFFFFF; font-size:13px; font-weight:800; cursor:pointer; font-family:inherit; }
+.co-create:disabled{ opacity:.55; cursor:not-allowed; }
+
+.co-foot{ display:grid; grid-template-columns:1fr 1.4fr; gap:10px; }
+.co-cancel{ padding:13px; border-radius:12px; border:1px solid #E5E7EB; background:#FFFFFF; color:#374151; font-size:13px; font-weight:800; cursor:pointer; font-family:inherit; }

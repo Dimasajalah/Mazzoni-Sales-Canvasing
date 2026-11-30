@@ -206,6 +206,7 @@ export default function OrderCheckout() {
   const orderPayload = () => ({
     ...(customerId ? { customer_id: customerId } : {}),
     ...(quote.customer_po ? { customer_po: quote.customer_po } : {}),
+    ...(visit?.id ? { visit_id: visit.id } : {}),
     destination: 'HO',
   })
   const entry = () => ({ quoteId: quote.id, leadId: lead.id, payload: orderPayload(), closingTaskId })

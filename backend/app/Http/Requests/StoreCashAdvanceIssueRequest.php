@@ -18,10 +18,24 @@ class StoreCashAdvanceIssueRequest extends FormRequest
             'display_name' => ['required', 'string'],
             'cash_amount' => ['required', 'integer', 'min:1'], // <=0 -> E-04 (E-05 dicek terpisah vs saldo)
             'customer_ref' => ['nullable', 'string'],
-            'comment' => ['required', 'string'],               // kosong -> E-06
+            'comment' => ['required', 'string'],               // kosong ->E-06
             'photos' => ['required', 'array', 'min:1', 'max:3'], // kosong -> E-07, >3 -> E-11
             'photos.*' => ['file', 'mimes:jpg,jpeg,png', 'max:10240'],
         ];
+    }
+
+    public function withValidator($validator): void
+    {
+        $validator->after(function ($validator) {
+            $comment = (string) $this->input('comment', '');
+            $customerRef = $this->input('customer_ref');
+            if (! empty($customerRef)) {
+                $comment .= "\nCustomer: ".$customerRef;
+            }
+            if (mb_strlen($comment) > 1000) {
+                $validator->errors()->add('comment', 'Keterangan maksimal 1.000 karakter.'); // E-12
+            }
+        });
     }
 
     public function messages(): array

@@ -1,3 +1,4 @@
+//frontend/src/pages/Payment.jsx
 import { useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { createPayment, getCustomer, getCustomers } from '../api'

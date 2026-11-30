@@ -1,44 +1,44 @@
 // frontend/src/components/Sidebar.jsx
-import { useEffect, useState } from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
+import { useEffect, useState } from 'react'
 import '../styles/sidebar.css'
 
-// Grup + urutan + badge persis Section Flow Petty Cash.pdf (panel lebar penuh di bawah ☰, bukan drawer
-// sempit). Journey dan Competitor: ikon sudah ada di PDF tapi belum ada halaman -> non-navigasi.
+// Grid 2 kolom + judul grup, warna per item persis spek Figma (FDD 4.2 "Menu Cash Advance pada Quick Menu").
+// Journey dan Competitor: ikon sudah ada di Figma tapi belum ada halaman -> non-navigasi.
 function buildGroups({ badges, canOrder }) {
     return [
         {
             title: 'Sales Journey',
             items: [
-                { to: '/home', label: 'Home', icon: 'home', tone: 'blue' },
-                { to: '/canvassing', label: 'Canvassing', icon: 'pin', tone: 'red', badge: badges.canvassing },
-                { label: 'Journey', icon: 'layers', tone: 'slate' },
-                { to: '/activities', label: 'Activities', icon: 'check', tone: 'green', badge: badges.activities },
+                { to: '/home', label: 'Home', icon: 'home', bg: '#1E4FD6' },
+                { to: '/canvassing', label: 'Canvassing', icon: 'pin', bg: '#D1283F', badge: badges.canvassing },
+                { to: '/journey', label: 'Journey', icon: 'layers', bg: '#16303F' },
+                { to: '/activities', label: 'Activities', icon: 'check', bg: '#1F8A4C', badge: badges.activities },
             ],
         },
         {
             title: 'Transactions',
             items: [
-                { to: '/quotes', label: 'Quotation', icon: 'doc', tone: 'violet' },
-                ...(canOrder ? [{ to: '/orders/new', label: 'New Order', icon: 'cart', tone: 'gold' }] : []),
-                { to: '/returns', label: 'Retur', icon: 'return', tone: 'olive', badge: badges.returns },
-                { to: '/track', label: 'Tracking', icon: 'truck', tone: 'orange', badge: badges.tracking },
+                { to: '/quotes', label: 'Quotation', icon: 'doc', bg: '#7C3AED', badge: badges.quotation },
+                ...(canOrder ? [{ to: '/orders/new', label: 'New Order', icon: 'cart', bg: '#C9A227' }] : []),
+                { to: '/returns', label: 'Retur', icon: 'return', bg: '#8A6D1A', badge: badges.returns },
+                { to: '/track', label: 'Tracking', icon: 'truck', bg: '#E2672A', badge: badges.tracking },
             ],
         },
         {
             title: 'Customer & Marketing',
             items: [
-                { to: '/customers', label: 'Customers', icon: 'users', tone: 'red' },
-                { label: 'Competitor', icon: 'swords', tone: 'slate' },
-                { to: '/stock', label: 'Cek On Hand', icon: 'box', tone: 'slate' },
-                { to: '/promo', label: 'Promo', icon: 'gift', tone: 'orange', badge: badges.promo },
+                { to: '/customers', label: 'Customers', icon: 'users', bg: '#D1283F', badge: badges.customers },
+                { label: 'Competitor', icon: 'swords', bg: '#475569' },
+                { to: '/stock', label: 'Cek On Hand', icon: 'box', bg: '#4B5563' },
+                { to: '/promo', label: 'Promo', icon: 'gift', bg: 'linear-gradient(135deg, #E2672A 0%, #B34F1E 100%)', badge: badges.promo },
             ],
         },
         {
             title: 'Finance',
             items: [
-                { to: '/ar', label: 'AR Invoice', icon: 'chart', tone: 'blue', badge: badges.arInvoice },
-                { to: '/cash-advance', label: 'Cash Advance', icon: 'wallet', tone: 'brown' },
+                { to: '/ar', label: 'AR Invoice', icon: 'chart', bg: '#3747B5', badge: badges.arInvoice },
+                { to: '/cash-advance', label: 'Cash Advance', icon: 'wallet', bg: '#9A3412' },
             ],
         },
     ]
@@ -90,18 +90,18 @@ export function Sidebar({ open, onClose, badges = {}, canOrder = false, onLogout
                         <div className="sb-grid">
                             {g.items.map((it) => it.to ? (
                                 <NavLink key={it.label} to={it.to} className="sb-tile" onClick={onClose}>
-                                    <span className={`sb-tile-ic tone-${it.tone}`}>
-                                        {it.badge != null && it.badge !== '' ? <span className="sb-tile-badge">{it.badge}</span> : null}
-                                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                    <span className="sb-tile-ic" style={{ background: it.bg }}>
+                                        {it.badge != null && it.badge !== '' ? <span className="sb-tile-badge" style={{ background: it.bg }}>{it.badge}</span> : null}
+                                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
                                             {ICONS[it.icon]}
                                         </svg>
                                     </span>
                                     <span className="sb-tile-label">{it.label}</span>
                                 </NavLink>
                             ) : (
-                                <button key={it.label} type="button" className="sb-tile">
-                                    <span className={`sb-tile-ic tone-${it.tone}`}>
-                                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                <button key={it.label} type="button" className="sb-tile" disabled>
+                                    <span className="sb-tile-ic" style={{ background: it.bg }}>
+                                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
                                             {ICONS[it.icon]}
                                         </svg>
                                     </span>
@@ -115,7 +115,7 @@ export function Sidebar({ open, onClose, badges = {}, canOrder = false, onLogout
                 <div className="sb-divider" />
                 <div className="sb-foot">
                     <button type="button" className="sb-foot-btn" onClick={() => go('/profile')}>Profile</button>
-                    <button type="button" className="sb-foot-btn" disabled onClick={() => {}}>Settings</button>
+                    <button type="button" className="sb-foot-btn" onClick={() => go('/settings')}>Settings</button>
                 </div>
                 <button type="button" className="sb-logout" onClick={onLogout}>
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

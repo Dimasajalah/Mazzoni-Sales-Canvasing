@@ -1,0 +1,70 @@
+/* frontend/src/styles/stock.css - halaman Part On Hand (Figma "20 Menu Part On Hand"). */
+/* Latar halaman putih: semua pembungkus yang memuat halaman ini ikut putih. */
+.screen:has(.stk-page){background:#fff}
+.stk-page{background:#fff;min-height:100%}
+.stk-top{background:#fff;border:1px solid #E9E2D3;border-radius:12px;padding:10px 13px;margin:4px 0 16px}
+.stk-search{display:flex;align-items:center;gap:8px;background:#F7F5F0;border-radius:10px;padding:0 12px;height:36px}
+.stk-search input{flex:1;min-width:0;border:0;outline:0;background:transparent;font:inherit;font-size:12.5px;color:#1A1F2B}
+.stk-search input::placeholder{color:#9C9487}
+.stk-top-r{display:flex;align-items:center;justify-content:space-between;margin-top:10px}
+.stk-filter{position:relative;display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:8px;border:1px solid #E9E2D3;background:#fff;font:inherit;font-weight:700;font-size:11.5px;color:#1A1F2B;cursor:pointer}
+.stk-badge{position:absolute;top:-6px;right:-8px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#D1283F;color:#fff;border:1px solid #fff;font-size:8.5px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box}
+.stk-count{font-size:11px;color:#9C9487}
+.stk-sec{display:flex;align-items:center;gap:5px;font-size:10.5px;font-weight:700;color:#C9560F;margin:0 2px 8px}
+/* Recently Added: satu kotak berisi semua part baru, dipisah garis. */
+.stk-recent{border:1px solid #F3C9A0;border-radius:12px;background:#fff;margin-bottom:14px;padding:0 14px}
+/* Daftar stok: satu kotak bergaris tepi, tanpa garis antar-baris (sesuai template). */
+.stk-list{background:#fff;border:1px solid #E9E2D3;border-radius:12px;padding:2px 14px}
+.stk-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 0}
+.stk-m{display:flex;flex-direction:column;min-width:0;gap:1px}
+.stk-m b{font-size:13px;font-weight:700;color:#1A1F2B}
+.stk-m small{font-size:10.5px;color:#6B7280}
+.stk-m em{font-style:normal;font-size:9.5px;color:#9C9487}
+.stk-q{display:flex;flex-direction:column;align-items:flex-end;white-space:nowrap}
+.stk-q b{font-size:13.5px;font-weight:700;color:#1A1F2B}
+.stk-q small{font-size:9px;font-weight:700;color:#9C9487}
+.stk-q.red b,.stk-q.red small{color:#D1283F}
+
+/* Form Filter Part (bottom sheet) */
+.stkf{padding:2px 2px 4px}
+.stkf-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.stkf-title{font-size:14px;font-weight:700;color:#16222B}
+.stkf-x{width:26px;height:26px;border:0;border-radius:50%;background:#F4F6F8;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.stkf-row{display:flex;align-items:center;gap:12px;width:100%;padding:12px 0;border:0;border-bottom:1px solid #F1ECDF;background:transparent;font:inherit;text-align:left}
+.stkf-pick{cursor:pointer}
+.stkf-my{justify-content:space-between}
+.stkf-my b{font-size:12.5px;font-weight:700;color:#1A1F2B}
+.stkf-sw{position:relative;width:38px;height:22px;border:0;border-radius:11px;background:#D6CFC0;cursor:pointer;padding:0;transition:background .15s}
+.stkf-sw i{position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:left .15s}
+.stkf-sw.on{background:#1F8A4C}
+.stkf-sw.on i{left:19px}
+.stkf-ic{width:30px;height:30px;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.stkf-ic.blue{background:#EEF2FF}
+.stkf-ic.orange{background:#FFF3E0}
+.stkf-t{display:flex;flex-direction:column;flex:1;min-width:0;gap:1px}
+.stkf-t b{font-size:12.5px;font-weight:700;color:#1A1F2B}
+.stkf-t small{font-size:10px;color:#9C9487}
+.stkf-t small.sel{color:#D1283F;font-weight:700}
+.stkf-chev{transition:transform .15s;flex:none}
+.stkf-chev.open{transform:rotate(90deg)}
+.stkf-list{padding:4px 0 6px 42px;border-bottom:1px solid #F1ECDF;max-height:150px;overflow-y:auto}
+.stkf-opt{display:flex;align-items:center;gap:10px;padding:7px 0;font-size:12.5px;color:#1A1F2B;cursor:pointer}
+.stkf-opt input{accent-color:#D1283F;width:16px;height:16px}
+.stkf-none{padding:8px 0;font-size:11.5px;color:#9C9487}
+.stkf-foot{display:flex;gap:8px;margin-top:14px}
+.stkf-reset{width:116px;height:41px;border:1px solid #E9E2D3;border-radius:10px;background:#fff;font:inherit;font-size:12.5px;font-weight:700;color:#1A1F2B;cursor:pointer}
+.stkf-apply{flex:1;height:41px;border:0;border-radius:10px;background:#D1283F;font:inherit;font-size:13.5px;font-weight:700;color:#fff;cursor:pointer}
+
+/* Halaman Package Size (Figma "22 Customer Filter Journey 2") */
+div:has(.stk-ps-body),main:has(.stk-ps-body),section:has(.stk-ps-body){background:#EDF1F6}
+.screen:has(.stk-ps-body){display:flex;flex-direction:column}
+.stk-ps-body{flex:1;padding:14px 0 16px}
+.stk-ps-card{background:#fff;border:1px solid #E9E2D3;border-radius:14px;overflow:hidden;padding:1px 0}
+.stk-ps-row{display:flex;align-items:center;gap:11px;width:100%;height:51px;padding:0 15px;border:1px solid transparent;background:transparent;font:inherit;text-align:left;cursor:pointer}
+.stk-ps-row.on{background:#F7F5F0;border-color:#E4DED4}
+.stk-ps-cb{width:24px;height:24px;border:2px solid #D1D5DB;border-radius:6px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.stk-ps-row.on .stk-ps-cb{background:#D1283F;border-color:#D1283F}
+.stk-ps-dot{width:9px;height:9px;border-radius:50%;flex:none}
+.stk-ps-l{font-size:13px;font-weight:700;color:#1A1F2B}
+.stk-ps-bar{position:sticky;bottom:0;z-index:5;box-sizing:border-box;margin:0 -18px -24px;padding:13px 18px 14px;background:#fff;border-top:1px solid #E9E2D3}
+.stk-ps-apply{display:block;width:100%;height:43px;border:0;border-radius:12px;background:#D1283F;font:inherit;font-size:14px;font-weight:700;color:#fff;cursor:pointer}

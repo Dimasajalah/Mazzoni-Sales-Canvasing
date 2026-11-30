@@ -1,31 +1,67 @@
-/* ===== 03 Customers: Pipeline List (dokumen hal. 14) ===== 
-Customers.css*/
-.cu-stats{ display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-top:14px; }
-.cu-stat{ background:#FFFFFF; border:1px solid var(--stroke); border-radius:14px; padding:12px; }
-.cu-stat b{ display:block; font-size:22px; font-weight:800; line-height:1.1; color:var(--text); }
-.cu-stat span{ display:block; margin-top:4px; font-size:11px; color:var(--faint); }
-.cu-chips{ display:flex; gap:8px; overflow-x:auto; margin:14px -18px 0; padding:0 18px 4px; }
-.cu-chips::-webkit-scrollbar{ display:none; }
-.cu-chip{ flex:none; border:none; border-radius:20px; padding:8px 14px; font-size:12.5px; font-weight:800;
-  cursor:pointer; font-family:inherit; }
-.cu-chip b{ margin-left:6px; font-weight:800; }
-.cu-card{ margin-bottom:10px; padding:14px; background:#FFFFFF; border:1px solid var(--stroke);
-  border-radius:16px; cursor:pointer; }
-.cu-card:active{ transform:scale(.99); }
-.cu-top{ display:flex; align-items:center; gap:12px; }
-.cu-av{ flex:none; width:44px; height:44px; border-radius:13px; display:grid; place-items:center;
-  font-size:14px; font-weight:800; }
-.cu-main{ flex:1; min-width:0; }
-.cu-name{ font-size:14.5px; font-weight:800; color:var(--text); }
-.cu-meta{ margin-top:2px; font-size:12px; color:var(--faint); }
-.cu-chev{ flex:none; font-size:20px; color:var(--faint); }
-.cu-badges{ display:flex; gap:6px; flex-wrap:wrap; margin-top:10px; }
-.cu-badge{ padding:4px 10px; border-radius:12px; background:var(--blue-soft); color:var(--blue-ink);
-  font-size:11px; font-weight:700; }
-.cu-foot{ display:flex; justify-content:space-between; align-items:center; margin-top:10px; padding-top:10px;
-  border-top:1px solid var(--stroke); font-size:11.5px; color:var(--faint); min-height:34px; }
-.cu-foot-r{ display:flex; align-items:center; gap:10px; margin-left:auto; }
-.cu-due{ color:var(--primary); font-weight:800; }
-.cu-foot .detail-btn{ margin:0; }
-.cu-chips{ cursor:grab; }
-.cu-chips.dragging{ cursor:grabbing; user-select:none; }
+/* frontend/src/styles/customers.css — mengikuti template Figma "03 Customers" */
+.cu-panel{ margin:14px 16px 0; padding:14px; background:#FFFFFF; border:1px solid #E9E2D3; border-radius:12px; }
+
+.cu-search{ display:flex; align-items:center; gap:10px; padding:9px 12px; background:#F7F5F0; border-radius:8px; }
+.cu-search input{ flex:1; border:0; background:transparent; outline:0; font:inherit; font-size:12.5px; color:#1A1F2B; }
+.cu-search input::placeholder{ color:#9C9487; }
+
+.cu-toolbar{ display:flex; align-items:center; gap:10px; margin-top:12px; }
+.cu-tool-btn{ position:relative; display:flex; align-items:center; gap:6px; padding:7px 12px; border:1px solid #E9E2D3; border-radius:8px; background:#FFFFFF; font:inherit; font-size:11.5px; font-weight:700; color:#1A1F2B; cursor:pointer; }
+.cu-tool-badge{ position:absolute; top:-7px; right:-8px; min-width:17px; height:17px; padding:0 4px; border-radius:999px; background:#D1283F; border:1px solid #FFFFFF; color:#FFFFFF; font-size:9px; font-weight:800; display:grid; place-items:center; }
+.cu-results{ margin-left:auto; font-size:11px; color:#9C9487; }
+
+.cu-section-cap{ display:flex; align-items:center; gap:6px; margin:17px 16px 8px; font-size:10.5px; font-weight:700; color:#C9560F; }
+.cu-letter-cap{ margin:17px 16px 8px; font-size:10.5px; font-weight:700; color:#9C9487; }
+
+.cu-card{ margin:0 16px 10px; padding:0 17px; background:#FFFFFF; border:1px solid #E9E2D3; border-radius:12px; overflow:hidden; }
+.cu-row{ padding:11px 0; cursor:pointer; }
+.cu-row:active{ background:#FAF8F3; }
+.cu-row{ display:flex; align-items:center; gap:8px; padding:11px 0; cursor:pointer; }
+.cu-row:active{ background:#FAF8F3; }
+.cu-row-main{ flex:1; min-width:0; }
+.cu-name{ display:block; font-size:13px; font-weight:700; color:#1A1F2B; }
+.cu-meta{ display:block; margin-top:5px; font-size:11px; color:#6B7280; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.cu-row-side{ flex:none; display:flex; flex-direction:column; align-items:flex-end; gap:3px; }
+.cu-code{ font-size:10px; font-weight:700; color:#6B7280; }
+.cu-badge-pill{ display:inline-flex; align-items:center; padding:3px 9px; border-radius:6px; font-size:9px; font-weight:700; }
+.cu-row > svg{ flex:none; }
+.cu-fab-wrap{ position:sticky; bottom:0; height:0; z-index:30; }
+.cu-fab{ position:absolute; right:24px; width:50px; height:50px; border-radius:16px; border:0; background:#E2672A; display:grid; place-items:center; box-shadow:0 8px 20px rgba(16,32,64,.25); cursor:pointer; }
+.cu-filter-row{ display:flex; align-items:center; justify-content:space-between; padding:12px 10px; margin:0 -8px; border-top:1px solid #F1ECDF; border-radius:8px; cursor:pointer; }
+.cu-filter-row.has-selection{ border-top-color:transparent; box-shadow:inset 0 0 0 1px #D1283F; }
+.cu-filter-row-t{ font-size:12.5px; font-weight:700; color:#1A1F2B; }
+.cu-filter-row-s{ margin-top:2px; font-size:10px; color:#9C9487; }
+.cu-filter-row-s.active{ color:#D1283F; font-weight:700; }
+.cu-filter-sheet-wrap{ position:relative; }
+.cu-filter-sheet{ display:flex; flex-direction:column; gap:4px; padding-top:16px; }
+.cu-filter-close{ position:absolute; top:-30px; right:0; width:26px; height:26px; border-radius:7px; border:0; background:#F4F6F8; display:grid; place-items:center; cursor:pointer; z-index:2; }
+
+.cu-filter-toggle-row{ display:flex; align-items:center; justify-content:space-between; padding:10px 2px; cursor:pointer; }
+.cu-filter-toggle-row span:first-child{ font-weight:700; font-size:12.5px; color:#1A1F2B; }
+.cu-switch{ position:relative; flex:none; width:38px; height:22px; border-radius:11px; background:#D6CFC0; cursor:pointer; transition:background .15s; }
+.cu-switch.on{ background:#1F8A4C; }
+.cu-switch i{ position:absolute; top:3px; left:3px; width:16px; height:16px; border-radius:50%; background:#FFFFFF; transition:left .15s; }
+.cu-switch.on i{ left:19px; }
+
+.cu-filter-reset{ flex:1; padding:11px; border:1px solid #E9E2D3; border-radius:10px; background:#FFFFFF; font:inherit; font-size:12.5px; font-weight:700; color:#1A1F2B; cursor:pointer; }
+.cu-filter-toggle-row{ display:flex; align-items:center; justify-content:space-between; padding:10px 2px; cursor:pointer; }
+
+.cu-journey-sheet{ display:flex; flex-direction:column; }
+.cu-journey-h{ font-size:16px; font-weight:700; color:#16222B; }
+.cu-journey-sub{ margin-top:4px; font-size:11px; color:#9C9487; }
+.cu-journey-list{ display:flex; flex-direction:column; gap:10px; margin-top:16px; }
+.cu-journey-item{ display:flex; align-items:center; gap:14px; padding:12px; border:1px solid #E9E2D3; border-radius:10px; cursor:pointer; background:#F7F5F0; }
+.cu-journey-item.on{ border-color:#D6CFC0; background:#F7F5F0; }
+.cu-journey-check{ flex:none; width:24px; height:24px; border-radius:50%; border:2px solid #D1D5DB; display:grid; place-items:center; }
+.cu-journey-check.on{ background:#D1283F; border-color:#D1283F; }
+.cu-journey-dot{ flex:none; width:9px; height:9px; border-radius:50%; }
+.cu-journey-label{ font-size:13px; font-weight:700; color:#1A1F2B; }
+.cu-journey-desc{ margin-top:2px; font-size:9.5px; color:#9C9487; }
+.cu-journey-sheet > .btn{ margin-top:18px; }
+.cu-sort-sheet{ display:flex; flex-direction:column; }
+.cu-sort-head{ display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; }
+.cu-sort-head .cu-filter-close{ position:static; }
+.cu-sort-h{ font-size:14px; font-weight:700; color:#16222B; }
+.cu-sort-item{ display:flex; align-items:center; justify-content:space-between; padding:13px 4px; border:0; background:none; font:inherit; font-size:13px; font-weight:700; color:#1A1F2B; cursor:pointer; text-align:left; }
+.cu-sort-item:disabled{ color:#C9C2B3; cursor:not-allowed; }
+.cu-row-detail{ border:0; background:none; padding:4px; margin:-4px; display:flex; align-items:center; cursor:pointer; }

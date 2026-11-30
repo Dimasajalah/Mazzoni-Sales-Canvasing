@@ -1,0 +1,39 @@
+/* canvassinglist.css — Riwayat kunjungan harian (template "01 Home" tab Canvassing) */
+.cvl-page{ background:#FFFFFF; }
+
+.cvl-top{ display:flex; margin:0 -18px; }
+.cvl-mode{ flex:1; padding:12px 0; border:0; background:#F1ECDF; font:inherit; font-size:14px; font-weight:700; color:#16222B; cursor:pointer; }
+.cvl-mode.active{ background:#FFFFFF; box-shadow:0 2px 2px rgba(0,0,0,.08); border-bottom:1px solid rgba(0,0,0,.18); }
+
+.cvl-datebar{ position:relative; display:flex; align-items:center; justify-content:space-between; margin:0 -18px; padding:10px 16px; background:#FAF8F3; }
+.cvl-date-text{ position:absolute; left:50%; transform:translateX(-50%); font-size:11.5px; font-weight:700; color:#16222B; }
+.cvl-date-ic{ border:0; background:#FFFFFF; border:1px solid #E5E7EB; border-radius:8px; width:24px; height:24px; display:grid; place-items:center; color:#6B5E4C; cursor:pointer; }
+.cvl-date-text{ font-size:11.5px; font-weight:700; color:#16222B; }
+
+.cvl-count{ margin-top:10px; font-size:10px; color:#9C9487; }
+
+.cvl-subtabs{ display:flex; gap:8px; margin-top:12px; }
+.cvl-subtabs button{ padding:7px 14px; border-radius:8px; border:1px solid #E5E7EB; background:#FFFFFF; font:inherit; font-size:11.5px; font-weight:700; color:#4B5563; cursor:pointer; }
+.cvl-subtabs button span{ margin-left:4px; color:#9C9487; }
+.cvl-subtabs button.active{ background:#16222B; border-color:#16222B; color:#FFFFFF; }
+.cvl-subtabs button.active span{ color:#C9C2B3; }
+
+.cvl-header-row{ display:flex; justify-content:space-between; margin-top:16px; font-size:9.5px; font-weight:700; color:#9C9487; }
+
+.cvl-list{ margin-top:6px; }
+.cvl-row{ padding:14px 0; border-bottom:1px solid #F1ECDF; display:flex; }
+.cvl-row-top{ display:flex; align-items:center; gap:6px; }
+.cvl-dot{ width:6px; height:6px; border-radius:50%; background:#9C9487; }
+.cvl-checkin{ font-size:10px; font-weight:700; color:#9C9487; }
+.cvl-name{ margin-top:6px; font-size:11.5px; font-weight:700; color:#1A1F2B; }
+.cvl-badges{ display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+.cvl-badge{ padding:3px 8px; border-radius:5px; font-size:9px; font-weight:700; }
+.cvl-badge.green{ background:#EAF3E6; color:#1F8A4C; }
+.cvl-badge.amber{ background:#FFF7E0; color:#8A6D1A; }
+.cvl-row{ flex-direction:column; position:relative; }
+.cvl-side{ position:absolute; right:0; top:14px; display:flex; align-items:center; gap:10px; }
+.cvl-timeblock{ display:flex; flex-direction:column; align-items:flex-end; }
+.cvl-checkout-time{ font-size:11px; font-weight:700; color:#1F8A4C; }
+.cvl-duration{ font-size:9px; color:#9C9487; }
+.cvl-ongoing{ font-size:10px; font-weight:700; color:#C9560F; }
+.cvl-log{ display:flex; align-items:center; gap:4px; padding:5px 10px; border:1px solid #E5E7EB; border-radius:8px; background:#FFFFFF; font:inherit; font-size:9.5px; font-weight:700; color:#374151; cursor:pointer; }

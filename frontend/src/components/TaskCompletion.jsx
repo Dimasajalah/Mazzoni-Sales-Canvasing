@@ -4,6 +4,7 @@
 // Aturan per task (conclusion yang diizinkan, kode alasan, status) dikirim lewat `config`.
 // hideComment: halaman yang menaruh Comment di tempat lain (mis. Visit Notes) menyembunyikan kotak ini;
 // nilainya tetap tc.comment dan ikut terkirim sebagai remark.
+// footer: isi tambahan di dalam kartu, di bawah Comment (mis. catatan + tombol Create Order di Task Journey).
 import { useEffect, useState } from 'react'
 import { getTaskTemplates } from '../api'
 import { stageCode } from '../lib/stageCode'
@@ -29,6 +30,8 @@ const DEFAULT_REASONS = Object.fromEntries(
  *   templateLabel?: (template) => string, // teks pilihan Next Task
  *   commentLabel?: string | node,         // label kotak Comment (bawaan "Comment")
  *   commentRows?: number,                 // tinggi kotak Comment (bawaan 5)
+ *   commentPlaceholder?: string,          // placeholder kotak Comment
+ *   reasonLabel?: string,                 // label Reason (bawaan "Reason Code *")
  *   plainLabels?: true,                   // Conclusion dan Reason Code tanpa tanda *
  *   nextBesideStatus?: true,              // Next Task di samping Status, tanpa Next Stage
  *   reasonHint?: string,
@@ -40,18 +43,42 @@ export function useTaskCompletion(task, lead, config = {}) {
   const statuses = config.statuses || ['Process', 'WaitCust', 'Hold', 'In Progress']
   const firstReason = (c) => reasons[c]?.[0]?.value ?? ''
 
-  const [complete, setComplete] = useState(true)
-  const [conclusion, setConclusionRaw] = useState(conclusions[0])
-  const [reasonCode, setReasonCode] = useState(firstReason(conclusions[0]))
-  const [status, setStatus] = useState(config.defaultStatus || statuses[0])
+  const emptyStart = Boolean(config.emptyStart) // Task Journey (Figma hal. 35): semua pilihan mulai kosong ("Select")
+  const [complete, setComplete] = useState(!emptyStart)
+  const [conclusion, setConclusionRaw] = useState(emptyStart ? '' : conclusions[0])
+  const [reasonCode, setReasonCode] = useState(emptyStart ? '' : firstReason(conclusions[0]))
+  const [status, setStatus] = useState(emptyStart ? '' : config.defaultStatus || statuses[0])
   const [templates, setTemplates] = useState([])
   const [nextId, setNextId] = useState('')
+  const [defaultNext, setDefaultNext] = useState('')
   const [comment, setComment] = useState(task?.remark || '')
   const [loadingTpl, setLoadingTpl] = useState(false)
 
   const setConclusion = (c) => {
     setConclusionRaw(c)
-    setReasonCode(firstReason(c))
+    setReasonCode(emptyStart ? '' : firstReason(c))
+    if (emptyStart && c) {
+      setComplete(true)
+      setStatus('Done')
+      if (c === 'NEXT' && !nextId) setNextId(defaultNext)
+    }
+  }
+
+  // Task Journey (Figma hal. 38): mencentang Complete menerapkan isian bawaan, membuang centang mengosongkannya lagi.
+  const toggleComplete = (v) => {
+    setComplete(v)
+    if (!emptyStart) return
+    if (v) {
+      setConclusionRaw(conclusions[0])
+      setReasonCode(firstReason(conclusions[0]))
+      setStatus('Done')
+      setNextId(defaultNext)
+    } else {
+      setConclusionRaw('')
+      setReasonCode('')
+      setStatus('')
+      setNextId('')
+    }
   }
 
   const taskSetId = lead?.task_set_id
@@ -66,25 +93,43 @@ export function useTaskCompletion(task, lead, config = {}) {
     getTaskTemplates({ task_set_id: taskSetId })
       .then((rows) => {
         if (!alive) return
-        const list = (Array.isArray(rows) ? rows : rows?.data || []).filter((t) => allowSame || t.seq !== seq)
+        const all = (Array.isArray(rows) ? rows : rows?.data || []).slice().sort((a, b) => a.seq - b.seq)
+        // Next Task hanya berisi milestone berikutnya yang terpetakan pada Task Set (satu langkah setelah task ini).
+        // Revisi (allowSameTask) tetap boleh memilih task yang sedang dikerjakan; kode bawaan form tetap tersedia.
+        const following = all.find((t) => t.seq > seq)
+        const list =
+          seq == null
+            ? all
+            : all.filter(
+              (t) => (following && t.id === following.id) || (allowSame && t.seq === seq) || (defaultCode && t.code === defaultCode),
+            )
         setTemplates(list)
         const pick =
           (defaultCode && list.find((t) => t.code === defaultCode)) || list.find((t) => t.seq > seq) || list[0]
-        if (pick) setNextId(String(pick.id))
+        if (pick) {
+          setDefaultNext(String(pick.id))
+          if (!emptyStart) setNextId(String(pick.id))
+        }
       })
       .catch(() => alive && setTemplates([]))
       .finally(() => alive && setLoadingTpl(false))
     return () => {
       alive = false
     }
-  }, [taskSetId, seq, defaultCode, allowSame])
+  }, [taskSetId, seq, defaultCode, allowSame, emptyStart])
 
-  const valid = () => !complete || conclusion !== 'NEXT' || Boolean(nextId)
+  const valid = () => {
+    if (emptyStart) {
+      if (!complete) return Boolean(comment.trim())
+      return Boolean(conclusion && reasonCode && status) && (conclusion !== 'NEXT' || Boolean(nextId))
+    }
+    return !complete || conclusion !== 'NEXT' || Boolean(nextId)
+  }
 
   const toPayload = () => ({
     conclusion,
     reason_code: reasonCode || null,
-    task_status: status || null,
+    task_status: emptyStart && status === 'Done' ? null : status || null,
     next_template_id: conclusion === 'NEXT' ? Number(nextId) : null,
     due_date: null, // tidak ada isian jadwal tugas berikutnya di Task Completion (dokumen); jadwal ada di panel tugas
     remark: comment.trim() || null,
@@ -98,13 +143,17 @@ export function useTaskCompletion(task, lead, config = {}) {
     templateLabel,
     commentLabel: config.commentLabel || 'Comment',
     commentRows: config.commentRows || 5,
+    commentPlaceholder: config.commentPlaceholder,
+    reasonLabel: config.reasonLabel,
+    emptyStart,
+    toggleComplete,
     plainLabels: Boolean(config.plainLabels),
     nextBesideStatus: Boolean(config.nextBesideStatus),
     reasonHint: config.reasonHint, valid, toPayload,
   }
 }
 
-export function TaskCompletion({ tc, hideComment = false, title = 'Task Completion', subtitle = null }) {
+export function TaskCompletion({ tc, hideComment = false, title = 'Task Completion', subtitle = null, footer = null }) {
   const nextTpl = tc.templates.find((t) => String(t.id) === String(tc.nextId))
   const reasonList = tc.reasons[tc.conclusion] || []
 
@@ -117,11 +166,13 @@ export function TaskCompletion({ tc, hideComment = false, title = 'Task Completi
         />
       ) : (
         <select
+          className={tc.nextId ? '' : 'ph'}
           value={tc.nextId}
           onChange={(e) => tc.setNextId(e.target.value)}
           disabled={tc.loadingTpl || !tc.templates.length}
         >
-          {!tc.templates.length && <option value="">{tc.loadingTpl ? 'Memuat…' : 'Tidak ada template'}</option>}
+          {tc.emptyStart && <option value="">Select</option>}
+          {!tc.templates.length && !tc.emptyStart && <option value="">{tc.loadingTpl ? 'Memuat…' : 'Tidak ada template'}</option>}
           {tc.templates.map((t) => (
             <option key={t.id} value={t.id}>
               {tc.templateLabel(t)}
@@ -131,6 +182,86 @@ export function TaskCompletion({ tc, hideComment = false, title = 'Task Completi
       )}
     </Field>
   )
+
+  // Task Journey (Figma hal. 35): semua isian selalu tampil, mulai kosong ("Select"), Next Stage "Auto".
+  if (tc.emptyStart) {
+    const ph = (v) => (v ? '' : 'ph')
+    return (
+      <div className="tc tc-fig">
+        <div className="tc-h">{title}</div>
+
+        <label className={`tc-complete${tc.complete ? ' on' : ''}`}>
+          <input type="checkbox" checked={tc.complete} onChange={(e) => tc.toggleComplete(e.target.checked)} />
+          <span>Complete</span>
+        </label>
+
+        <div className="tc-grid">
+          <Field label="Conclusion *" style={{ margin: 0 }}>
+            <select className={ph(tc.conclusion)} value={tc.conclusion} onChange={(e) => tc.setConclusion(e.target.value)}>
+              <option value="">Select</option>
+              {tc.conclusions.map((c) => (
+                <option key={c} value={c}>
+                  {CONCLUSION_LABEL[c] || c}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label={tc.reasonLabel || 'Reason *'} style={{ margin: 0 }}>
+            <select className={ph(tc.reasonCode)} value={tc.reasonCode} onChange={(e) => tc.setReasonCode(e.target.value)}>
+              <option value="">Select</option>
+              {reasonList.map((r) => (
+                <option key={r.value} value={r.value}>
+                  {r.label}
+                </option>
+              ))}
+            </select>
+          </Field>
+        </div>
+
+        <div style={{ marginTop: 10 }}>{nextField}</div>
+
+        <div className="tc-grid" style={{ marginTop: 10 }}>
+          <Field label="Next Stage" style={{ margin: 0 }}>
+            <input
+              readOnly
+              className={tc.conclusion === 'NEXT' && nextTpl ? 'fv' : ''}
+              value={tc.conclusion === 'NEXT' && nextTpl ? stageCode(nextTpl.stage) : 'Auto'}
+            />
+          </Field>
+          <Field label="Status *" style={{ margin: 0 }}>
+            {tc.complete ? (
+              <select className="done" value="Done" disabled>
+                <option value="Done">Done</option>
+              </select>
+            ) : (
+              <select className={ph(tc.status)} value={tc.status} onChange={(e) => tc.setStatus(e.target.value)}>
+                <option value="">Select</option>
+                {tc.statuses.map((s) => (
+                  <option key={s}>{s}</option>
+                ))}
+              </select>
+            )}
+          </Field>
+        </div>
+
+        {!hideComment && (
+          <div className="tc-comment" style={{ marginTop: 10 }}>
+            <Field label={tc.commentLabel} style={{ margin: 0 }}>
+              <textarea
+                rows={tc.commentRows}
+                maxLength={500}
+                value={tc.comment}
+                placeholder={tc.commentPlaceholder}
+                onChange={(e) => tc.setComment(e.target.value)}
+              />
+            </Field>
+          </div>
+        )}
+
+        {footer}
+      </div>
+    )
+  }
 
   return (
     <div className="tc">
@@ -154,7 +285,7 @@ export function TaskCompletion({ tc, hideComment = false, title = 'Task Completi
                 ))}
               </select>
             </Field>
-            <Field label={tc.plainLabels ? 'Reason Code' : 'Reason Code *'} style={{ margin: 0 }}>
+            <Field label={tc.reasonLabel || (tc.plainLabels ? 'Reason Code' : 'Reason Code *')} style={{ margin: 0 }}>
               <select value={tc.reasonCode} onChange={(e) => tc.setReasonCode(e.target.value)}>
                 {reasonList.map((r) => (
                   <option key={r.value} value={r.value}>
@@ -189,10 +320,18 @@ export function TaskCompletion({ tc, hideComment = false, title = 'Task Completi
       {!hideComment && (
         <div className="tc-comment" style={{ marginTop: 10 }}>
           <Field label={tc.commentLabel} style={{ margin: 0 }}>
-            <textarea rows={tc.commentRows} maxLength={500} value={tc.comment} onChange={(e) => tc.setComment(e.target.value)} />
+            <textarea
+              rows={tc.commentRows}
+              maxLength={500}
+              value={tc.comment}
+              placeholder={tc.commentPlaceholder}
+              onChange={(e) => tc.setComment(e.target.value)}
+            />
           </Field>
         </div>
       )}
+
+      {footer}
     </div>
   )
 }

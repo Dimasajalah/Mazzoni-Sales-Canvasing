@@ -26,6 +26,16 @@ class PaymentService
         $payment = $this->provider->create($data);
         $this->auditLogService->log($user->id, 'payment.create', Payment::class, $payment->id, null, $payment->toArray());
 
+        if (! empty($data['visit_id'])) {
+            \App\Models\VisitActivity::create([
+                'visit_id' => $data['visit_id'],
+                'user_id' => $user->id,
+                'activity_type' => 'PAYMENT',
+                'notes' => $data['reference'] ?? null,
+                'meta' => ['amount' => $payment->amount, 'method' => $payment->method, 'invoice_id' => $payment->invoice_id],
+            ]);
+        }
+
         return $payment;
     }
 }

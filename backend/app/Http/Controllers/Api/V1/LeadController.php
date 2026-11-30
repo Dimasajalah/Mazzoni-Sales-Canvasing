@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Helpers\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Models\Lead;
+use App\Models\Quote;
 use App\Services\LeadService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -14,6 +15,16 @@ use Illuminate\Validation\Rule;
 class LeadController extends Controller
 {
     public function __construct(private readonly LeadService $leadService) {}
+
+    /** Preview nomor Opportunity berikutnya untuk panel Create Opportunity (dokumen hal. 34).
+     *  Kosmetik saja -- nomor final ditentukan oleh auto-increment DB saat Lead benar-benar dibuat,
+     *  jadi bisa berbeda kalau ada Lead lain yang masuk di antara preview dan submit. */
+    public function nextNumber(): JsonResponse
+    {
+        $next = (int) \App\Models\Lead::max('id') + 1;
+
+        return ApiResponse::success(['number' => $next]);
+    }
 
     public function index(Request $request): JsonResponse
     {
@@ -28,7 +39,9 @@ class LeadController extends Controller
     public function store(Request $request): JsonResponse
     {
         $data = $request->validate([
-            'business_name' => ['required', 'string', 'max:255'],
+            'customer_id' => ['nullable', 'exists:customers,id'],
+            'business_name' => ['required_without:customer_id', 'string', 'max:255'],
+            'customer_code' => ['required_without:customer_id', 'string', 'max:50', 'unique:leads,customer_code'],
             'owner_name' => ['nullable', 'string', 'max:255'],
             'address' => ['nullable', 'string'],
             'city' => ['nullable', 'string', 'max:100'],
@@ -68,7 +81,11 @@ class LeadController extends Controller
             return ApiResponse::error('Lead tidak ditemukan', null, 404);
         }
 
-        return ApiResponse::success($lead);
+        // B01 Task Journey: nomor Quote dari Epicor (QuoteHed.QuoteNum); null untuk Lead yang dikerjakan lokal.
+        $payload = $lead->toArray();
+        $payload['epicor_quote_num'] = Quote::where('lead_id', $lead->id)->whereNotNull('epicor_quote_num')->latest('id')->value('epicor_quote_num');
+
+        return ApiResponse::success($payload);
     }
 
     public function update(Request $request, int $id): JsonResponse

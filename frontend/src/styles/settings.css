@@ -1,0 +1,47 @@
+/* frontend/src/styles/settings.css -- halaman Settings (template "21 Settings 1" / "21 Settings P21") */
+.screen:has(.stg-page) { display: flex; flex-direction: column; background: linear-gradient(#fff, #fff) top / 100% 52px no-repeat local, #F4F5F8; }
+.screen:has(.stg-page) > * { flex: none; }
+.screen-wrap:has(.stg-page) { background: #F4F5F8; }
+
+.stg-top.home-topbar { position: relative; display: flex; align-items: center; margin: calc(-1 * var(--top)) -18px 0; padding: var(--top) 14px 0; gap: 0; height: calc(53px + var(--top)); box-sizing: border-box; background: #fff; border-bottom: 1px solid rgba(0,0,0,.18); box-shadow: 0 2px 2px rgba(0,0,0,.08); z-index: 3; }
+.stg-top .stg-menu { flex: none; width: 32px; height: 32px; border: none; border-radius: 10px; background: #F3EEE3; display: grid; place-items: center; cursor: pointer; }
+.stg-title { position: absolute; left: 0; right: 0; top: var(--top); line-height: 53px; text-align: center; font-size: 15px; font-weight: 700; color: #16222B; pointer-events: none; }
+.stg-acts { margin-left: auto; display: flex; align-items: center; gap: 9px; }
+.stg-hic { width: 17px; height: 17px; padding: 0; border: none; background: transparent; color: #16222B; display: grid; place-items: center; cursor: pointer; }
+.stg-hic.red { color: #D1283F; }
+
+.stg-sec { margin: 13px 0 7px 0; font-size: 10.5px; line-height: 13px; font-weight: 700; color: #8A8F9C; }
+.stg-card { margin: 0 -4px; padding: 0 13px; border-radius: 14px; border: 1px solid #E6E8EE; background: #fff; box-sizing: border-box; }
+.stg-sep { height: 1px; background: #E6E8EE; }
+
+.stg-item { display: flex; align-items: center; gap: 11px; padding: 10.5px 0; }
+.stg-item.col { flex-direction: column; align-items: stretch; gap: 8px; padding: 12px 0; }
+.stg-r { display: flex; gap: 11px; align-items: flex-start; }
+.stg-btn { width: 100%; border: none; background: transparent; font: inherit; text-align: left; cursor: pointer; }
+.stg-ic { flex: none; width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; }
+.stg-ic.b { background: rgba(30,79,214,.10); color: #1E4FD6; }
+.stg-ic.r { background: rgba(209,40,63,.10); color: #D1283F; }
+.stg-ic.p { background: rgba(124,58,237,.10); color: #7C3AED; }
+.stg-ic.g { background: rgba(31,138,76,.10); color: #1F8A4C; }
+.stg-ic.t { background: rgba(11,122,112,.10); color: #0B7A70; }
+.stg-ic.o { background: rgba(226,103,42,.10); color: #E2672A; }
+.stg-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.stg-tx b { font-size: 12px; line-height: 15px; font-weight: 700; color: #16222B; }
+.stg-tx span { margin-top: 1px; font-size: 9.5px; line-height: 12px; color: #8A8F9C; }
+.stg-chev { flex: none; }
+
+.stg-sel, .stg-fld { margin-left: 43px; height: 33px; box-sizing: border-box; padding: 0 11px; display: flex; align-items: center; justify-content: space-between; border-radius: 8px; border: 1px solid #E6E8EE; background: #fff; }
+.stg-sel { font: inherit; cursor: pointer; }
+.stg-sel b { font-size: 12px; font-weight: 700; color: #16222B; }
+.stg-fld input { flex: 1; min-width: 0; height: 100%; padding: 0; border: none; outline: none; background: transparent; font: inherit; font-size: 12px; font-weight: 700; color: #16222B; }
+.stg-fld span { flex: none; font-size: 10.5px; font-weight: 700; color: #8A8F9C; }
+
+.stg-sync { flex: none; height: 22px; padding: 0 10px; border: none; border-radius: 8px; background: #E3F2F0; color: #0B7A70; font: inherit; font-size: 10px; font-weight: 700; cursor: pointer; }
+.stg-q { flex: none; padding: 0; border: none; background: transparent; font: inherit; font-size: 11px; font-weight: 700; color: #1E4FD6; cursor: pointer; }
+
+.stg-tg { position: relative; flex: none; width: 34px; height: 20px; padding: 0; border: none; border-radius: 10px; background: #D3D7DF; cursor: pointer; transition: background .15s; }
+.stg-tg i { position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: left .15s; }
+.stg-tg.on { background: #0B7A70; }
+.stg-tg.on i { left: 16px; }
+
+.stg-ver { margin: 16px 0 8px; text-align: center; font-size: 9.5px; color: #B0B5C0; }

@@ -1,5 +1,5 @@
 <?php
-
+//backend/app/Providers/Data/Staging/StagingInventoryProvider.php
 namespace App\Providers\Data\Staging;
 
 use App\Models\Inventory;
@@ -11,9 +11,12 @@ class StagingInventoryProvider implements InventoryDataProviderInterface
 {
     public function list(array $filters = [], int $perPage = 50): LengthAwarePaginator
     {
-        $query = Inventory::query()->with('product');
+        $query = Inventory::query()->with('product.packagings');
 
         if (! empty($filters['warehouse'])) {
+            if (isset($filters['my_product_ids'])) {
+                $query->whereIn('inventories.product_id', $filters['my_product_ids']);
+            }
             $query->where('warehouse', $filters['warehouse']);
         }
 

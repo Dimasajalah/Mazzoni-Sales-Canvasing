@@ -21,6 +21,9 @@ const KIND = {
   task: { tone: 'green', icon: <path d="M5 12l5 5L20 7" /> },
   pipeline: { tone: 'blue', icon: <path d="M4 7h12M12 3l4 4-4 4M20 17H8M12 13l-4 4 4 4" /> },
   sample: { tone: 'gold', icon: <path d="M4 11h16v9H4zM3 7h18v4H3zM12 7v13" /> },
+  order: { tone: 'gold', icon: <path d="M3 3h2l2.4 11h10.2l2-8H6.2" /> },
+  payment: { tone: 'green', icon: <path d="M3 7a2 2 0 012-2h12a2 2 0 012 2v2H3zM3 9h16a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2z" /> },
+  return: { tone: 'red', icon: <path d="M9 14L4 9l5-5M4 9h10a6 6 0 010 12H9" /> },
 }
 
 export default function ActivityTimeline({ items = [], loading = false }) {

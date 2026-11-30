@@ -1,0 +1,7 @@
+.jq-card.jq-fig{ background:#F5F8FF; border:1px solid #BFD3F7; border-radius:12px; padding:14px 11px; }
+.jq-card.jq-fig .jq-title{ margin:0 0 10px 14px; font-size:12px; font-weight:700; color:#1E4FD6; }
+.jq-card.jq-fig .jq-row{ background:#fff; border:1px solid #BFD3F7; border-radius:10px; min-height:46px; }
+.jq-card.jq-fig .jq-ico{ width:34px; height:34px; background:#EEF2FF; border-radius:8px; }
+.jq-card.jq-fig .jq-no{ font-size:13.33px; font-weight:400; color:#1A1F2B; }
+.jq-card.jq-fig .jq-chip{ font-size:9px; font-weight:700; }
+.jq-card.jq-fig .jq-sub{ font-size:9.5px; font-weight:400; color:#9C9487; }

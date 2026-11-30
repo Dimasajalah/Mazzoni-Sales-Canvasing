@@ -21,6 +21,8 @@ export function PhoneFrame({ children }) {
           )}
           {children}
 
+          <div className="home-indicator-bar" aria-hidden="true" />
+
           <div
             className={`sheet-bg${sheet.open ? ' open' : ''}`}
             onClick={closeSheet}
@@ -35,9 +37,8 @@ export function PhoneFrame({ children }) {
           </div>
 
           <div
-            className={`toast${toast.show ? ' show' : ''}${toast.warn ? ' warn' : ''}${
-              toast.error ? ' error' : ''
-            }`}
+            className={`toast${toast.show ? ' show' : ''}${toast.warn ? ' warn' : ''}${toast.error ? ' error' : ''
+              }`}
           >
             <span>{toast.error ? '!' : toast.warn ? '!' : '✓'}</span>
             <span>{toast.msg}</span>

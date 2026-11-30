@@ -36,7 +36,7 @@ const TABS = [
   { to: '/profile', label: 'Profile', icon: 'profile' },
 ]
 
-const HIDDEN = ['/login', '/checkin', '/visit-mode', '/leads/new', '/customers/', '/choose-activity', '/visit/']
+const HIDDEN = ['/login', '/checkin', '/visit-mode', '/leads/new', '/customers/', '/choose-activity', '/visit/', '/cash-advance', '/journey']
 
 export function BottomNav() {
   const loc = useLocation()
@@ -60,14 +60,13 @@ export function Fab() {
   const nav = useNavigate()
   const { user } = useAuth()
   let action = null
-  if (/^\/(leads|customers)\/?$/.test(loc.pathname)) action = () => nav('/leads/new')
-  if (loc.pathname.startsWith('/orders') && !loc.pathname.includes('/new') && canOrder(user))
-    action = () => nav('/orders/new')
+  const isJourney = /^\/journey\/?$/.test(loc.pathname)
+  if (/^\/leads\/?$/.test(loc.pathname) || isJourney) action = () => nav('/leads/new')
 
-  if (!action) return null
+      if (!action) return null
 
   return (
-    <button className="fab" type="button" onClick={action} aria-label="Tambah">
+    <button className={`fab${isJourney ? ' fab-journey' : ''}`} type="button" onClick={action} aria-label="Tambah">
       <svg
         width="26"
         height="26"

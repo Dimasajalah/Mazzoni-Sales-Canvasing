@@ -6,9 +6,7 @@ use App\Models\User;
 
 class PettyCashDashboardService
 {
-    public function __construct(private readonly ?PettyCashDashboardSource $source = null)
-    {
-    }
+    public function __construct(private readonly ?PettyCashDashboardSource $source = null) {}
 
     public function summary(User $user, string $month): array
     {
@@ -30,6 +28,11 @@ class PettyCashDashboardService
         return $this->source()->documents($this->salesId($user), $month, $direction, $operationType);
     }
 
+    public function document(User $user, string $cashDocument): ?array
+    {
+        return $this->source()->document($this->salesId($user), $cashDocument);
+    }
+
     private function salesId(User $user): string
     {
         return (string) ($user->username ?: $user->email);
@@ -41,6 +44,6 @@ class PettyCashDashboardService
             return $this->source;
         }
 
-        return config('cash_advance.source') === 'epicor' ? new EpicorPettyCashDashboardSource() : new StagingPettyCashDashboardSource();
+        return config('cash_advance.source') === 'epicor' ? app(EpicorPettyCashDashboardSource::class) : new StagingPettyCashDashboardSource();
     }
 }

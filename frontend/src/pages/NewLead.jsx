@@ -19,12 +19,21 @@ import { uuid } from '../lib/uuid'
 import { getProvinces, getRegencies, matchByName } from '../lib/wilayah'
 import '../styles/newlead.css'
 
-// Nama "Jenis Usaha" lama diganti "Store Type" (poin 2) — daftar nilai masih yang sama,
-// menunggu konfirmasi final tim functional soal daftar Store Type yang baru.
-const STORE_TYPES = ['Distributor Retail', 'Grosir', 'Manufaktur']
+// Nama "Jenis Usaha" -> "Store Type" -> sekarang "Customer Group" (dokumen hal. 12). Dikonfirmasi
+// dari 23 contoh customer di seluruh screen Journey (Prospect/All/Brand Aw./Sample/Quotation/
+// Win/Distribution/Lose): cuma 3 nilai yang muncul -- "Grosir"/"Manufaktur" dari daftar Store
+// Type lama TIDAK pernah kepake di mockup manapun, jadi dibuang.
+// value = yang disimpan & dipakai badge Journey (singkat); label = yang ditampilin di dropdown
+// New Lead (dokumen hal. 12 nulis "Horeka (Hotel / Resto / Cafe)" di situ).
+const CUSTOMER_GROUPS = [
+  { value: 'Horeka', label: 'Horeka (Hotel / Resto / Cafe)' },
+  { value: 'Grocery', label: 'Grocery' },
+  { value: 'Distributor', label: 'Distributor' },
+]
 
 const EMPTY_FORM = {
   business_name: '',
+  customer_code: '',
   address: '',
   city: '',
   province: '',
@@ -32,7 +41,7 @@ const EMPTY_FORM = {
   country: 'Indonesia',
   phone: '',
   email: '',
-  business_type: STORE_TYPES[0],
+  business_type: CUSTOMER_GROUPS[0].value,
   npwp: '',
   ktp: '',
   estimated_value: '',
@@ -316,7 +325,7 @@ export default function NewLead() {
         <span className="nl-draft">DRAFT</span>
       </div>
 
-      <form onSubmit={submit}>
+      <form id="new-lead-form" onSubmit={submit}>
         <div className="nl-meta">
           <div className="nl-m">
             <Ic n="person" size={18} />
@@ -338,10 +347,13 @@ export default function NewLead() {
           <Field label="Customer / Store Name *">
             <input required value={form.business_name} onChange={set('business_name')} placeholder="e.g. Toko Nuryadi Jaya" />
           </Field>
-          <Field label="Store Type *">
+          <Field label="Customer Code *">
+            <input required value={form.customer_code} onChange={set('customer_code')} placeholder="MZ00231" />
+          </Field>
+          <Field label="Customer Group *">
             <select value={form.business_type} onChange={set('business_type')}>
-              {STORE_TYPES.map((t) => (
-                <option key={t}>{t}</option>
+              {CUSTOMER_GROUPS.map((g) => (
+                <option key={g.value} value={g.value}>{g.label}</option>
               ))}
             </select>
           </Field>
@@ -374,7 +386,7 @@ export default function NewLead() {
               </select>
             </Field>
             <Field label="Postal Code *" style={{ flex: 1 }}>
-            <input
+              <input
                 list="nl-postal"
                 inputMode="numeric"
                 autoComplete="postal-code"
@@ -391,20 +403,14 @@ export default function NewLead() {
           <Field label="Country *">
             <input value={form.country} readOnly />
           </Field>
-          <div className="nl-note">
-            Province → City → Postal Code cascade like a Shopee-style address picker — each field filters the next.
-          </div>
           <Field label="Full Address (street, RT/RW, landmark) *">
             <textarea rows={2} value={form.address} onChange={set('address')} placeholder="Jalan, nomor, RT/RW…" />
           </Field>
 
-          <LocationPicker value={mapPosition} onChange={setMapPosition} onAddressChange={onMapAddress} showSearch={false} />
-          <div>
+          <div className="nl-map-wrap">
+            <LocationPicker value={mapPosition} onChange={setMapPosition} onAddressChange={onMapAddress} showSearch={false} showCard={false} />
             <span className="nl-mapnote">✓ Map pin generated automatically from full address</span>
           </div>
-          <button type="button" className="btn ghost sm" onClick={regps}>
-            Ambil ulang GPS {coords ? '' : gpsError ? '(GPS gagal)' : ''}
-          </button>
         </Card>
 
         <Card icon="phone" title="Customer Contact">
@@ -474,8 +480,7 @@ export default function NewLead() {
                   {t.name}
                 </button>
               ))}
-            </div>
-            <div className="muted tp-hint">Tugas pertama otomatis dibuat setelah lead disimpan.</div>
+                        </div>
           </div>
         </Card>
 

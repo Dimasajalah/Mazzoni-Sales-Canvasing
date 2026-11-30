@@ -17,7 +17,7 @@ class VisitController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $filters = $request->only(['customer_id', 'lead_id', 'salesperson_id']);
+        $filters = $request->only(['customer_id', 'lead_id', 'salesperson_id', 'date', 'open']);
         if ($request->user()->role === 'sales' && empty($filters['salesperson_id'])) {
             $filters['salesperson_id'] = $request->user()->id;
         }
@@ -33,6 +33,23 @@ class VisitController extends Controller
         }
 
         return ApiResponse::success($visit);
+    }
+
+    public function timeline(int $id): JsonResponse
+    {
+        $visit = $this->visitService->find($id);
+        if (! $visit) {
+            return ApiResponse::error('Visit tidak ditemukan', null, 404);
+        }
+
+        return ApiResponse::success($this->visitService->timeline($visit));
+    }
+
+    public function daily(Request $request): JsonResponse
+    {
+        $date = $request->query('date') ?: now()->toDateString();
+
+        return ApiResponse::success($this->visitService->dailyList($request->user(), $date));
     }
 
     public function checkin(Request $request): JsonResponse

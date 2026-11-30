@@ -22,7 +22,7 @@ class Aging
         }
 
         return $invoices
-            ->filter(fn (Invoice $invoice) => (int) $invoice->customer?->salesperson_id === (int) $user->id)
+            ->filter(fn(Invoice $invoice) => (int) $invoice->customer?->salesperson_id === (int) $user->id)
             ->values();
     }
 
@@ -71,7 +71,7 @@ class Aging
         }
 
         // Selalu float: di PHP, 10000 / 100 menghasilkan integer, bukan 100.0.
-        $rupiah = fn (int $sen): float => $sen / 100;
+        $rupiah = fn(int $sen): float => $sen / 100;
 
         return [
             'CURRENT' => $rupiah($cents['CURRENT']),
@@ -102,6 +102,37 @@ class Aging
             'paid_amount' => $invoice->paid_amount,
             'balance' => $invoice->balance,
             'status' => $invoice->status,
+            'epicor_invoice_num' => $invoice->epicor_invoice_num,
+            'legal_number' => $invoice->legal_number,
+            'invoice_type' => $invoice->invoice_type,
+            'sales_order' => $invoice->sales_order,
+            'terms' => $invoice->terms,
+            'currency' => $invoice->currency,
+            'bill_to_code' => $invoice->bill_to_code,
+            'bill_to_address' => $invoice->bill_to_address,
+            'case_no' => $invoice->case_no,
+            'case_status' => $invoice->case_status,
+            'case_title' => $invoice->case_title,
+            'case_opened_at' => optional($invoice->case_opened_at)->toDateString() ?? $invoice->case_opened_at,
+            'line_count' => $invoice->invoiceLines->count(),
+            'lines' => $invoice->invoiceLines->map(fn($l) => [
+                'id' => $l->id,
+                'line_no' => $l->line_no,
+                'part_num' => $l->part_num,
+                'description' => $l->description,
+                'quantity' => (float) $l->quantity,
+                'uom' => $l->uom,
+                'unit_price' => (float) $l->unit_price,
+                'amount' => (float) $l->amount,
+                'so_ref' => $l->so_ref,
+                'packing_slip' => $l->packing_slip,
+                'group_name' => $l->group_name,
+                'discount_pct' => (float) $l->discount_pct,
+                'discount_amount' => (float) $l->discount_amount,
+                'tax_amount' => (float) $l->tax_amount,
+            ])->values(),
+            'due_date' => $invoice->due_date,
+            'case_count' => (int) ($invoice->case_count ?? 0),
             'days_overdue' => (int) ($invoice->days_overdue ?? $invoice->daysOverdue()),
             'aging_bucket' => $invoice->aging_bucket ?? $invoice->agingBucket(),
             'customer' => $invoice->customer ? [

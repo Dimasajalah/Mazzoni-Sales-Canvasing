@@ -7,6 +7,10 @@ use App\Models\Lead;
 use App\Models\User;
 use App\Models\Visit;
 use App\Models\VisitActivity;
+use App\Models\LeadActivity;
+use App\Models\Payment;
+use App\Models\ReturnRequest;
+use App\Models\SalesOrder;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Validation\ValidationException;
 
@@ -17,9 +21,10 @@ class VisitService
     // Visit Mode walau endpoint /leads sudah benar.
     private const WITH = ['customer', 'lead.currentTask.assignee:id,name', 'salesperson'];
 
-    public function __construct(private readonly AuditLogService $auditLogService)
-    {
-    }
+    // Tahap Lead yang masih berjalan; angka = urutan kemajuan (dipakai memilih lead aktif milik customer).
+    private const LEAD_RANK = ['LEAD' => 0, 'PROSPEK' => 0, 'BRAND_AWARENESS' => 1, 'SAMPLING' => 2, 'QUOTATION' => 3];
+
+    public function __construct(private readonly AuditLogService $auditLogService) {}
 
     public function list(array $filters = [], int $perPage = 20): LengthAwarePaginator
     {
@@ -31,7 +36,7 @@ class VisitService
             $customerId = $filters['customer_id'];
             $query->where(function ($q) use ($customerId) {
                 $q->where('customer_id', $customerId)
-                    ->orWhereHas('lead', fn ($l) => $l->where('customer_id', $customerId));
+                    ->orWhereHas('lead', fn($l) => $l->where('customer_id', $customerId));
             });
         }
         if (! empty($filters['lead_id'])) {
@@ -40,6 +45,10 @@ class VisitService
 
         if (! empty($filters['salesperson_id'])) {
             $query->where('salesperson_id', $filters['salesperson_id']);
+        }
+
+        if (! empty($filters['open'])) {
+            $query->whereNull('checkout_at');
         }
 
         return $query->latest('checkin_at')->paginate($perPage);
@@ -103,31 +112,29 @@ class VisitService
             ]);
         }
 
+        // Check-in lewat Customer: ikutkan Lead aktif milik customer itu supaya aplikasi membuka
+        // Pilih Aktivitas (kunjungan ulang), bukan Visit Mode.
+        $leadId = $field === 'customer_id' ? $this->activeLeadIdFor((int) $target->id) : null;
+
         $visit = Visit::create([
             $field => $target->id,
+            'lead_id' => $field === 'lead_id' ? $target->id : $leadId,
             'salesperson_id' => $user->id,
             'checkin_at' => now(),
             'checkin_latitude' => $data['latitude'],
             'checkin_longitude' => $data['longitude'],
             'checkin_accuracy' => $data['accuracy'] ?? null,
             'checkin_distance' => round($distance, 2),
+        ]);
+
+
+        // Foto bukti check-in (dokumen hal. 22). Di backend masih opsional sampai tes lama
+        // diperbarui; aplikasi mewajibkannya lewat tombol Check In yang terkunci tanpa foto.
+        if (! empty($data['photo'])) {
+            $visit->update([
+                'checkin_photo_path' => $data['photo']->store("visits/{$visit->id}", 'public'),
             ]);
-    
-            // Foto bukti check-in (dokumen hal. 22). Di backend masih opsional sampai tes lama
-            // diperbarui; aplikasi mewajibkannya lewat tombol Check In yang terkunci tanpa foto.
-            if (! empty($data['photo'])) {
-                $visit->update([
-                    'checkin_photo_path' => $data['photo']->store("visits/{$visit->id}", 'public'),
-                ]);
-            }
-    
-            // Foto bukti check-in (dokumen hal. 22). Di backend masih opsional sampai tes lama
-            // diperbarui; aplikasi mewajibkannya lewat tombol Check In yang terkunci tanpa foto.
-            if (! empty($data['photo'])) {
-                $visit->update([
-                    'checkin_photo_path' => $data['photo']->store("visits/{$visit->id}", 'public'),
-                ]);
-            }
+        }
 
         VisitActivity::create([
             'visit_id' => $visit->id,
@@ -144,6 +151,18 @@ class VisitService
         $visit->setAttribute('previous_visits', $previous);
 
         return $visit;
+    }
+
+    /** Lead aktif milik customer: tahap paling lanjut, lalu yang paling baru diperbarui. */
+    private function activeLeadIdFor(int $customerId): ?int
+    {
+        return Lead::where('customer_id', $customerId)
+            ->where(function ($q) {
+                $q->whereNull('status_customer')->orWhereIn('status_customer', array_keys(self::LEAD_RANK));
+            })
+            ->get()
+            ->sortByDesc(fn ($l) => (self::LEAD_RANK[$l->status_customer] ?? 0) * 10000000000 + ($l->updated_at?->timestamp ?? 0))
+            ->first()?->id;
     }
 
     public function checkOut(Visit $visit, array $data, User $user): Visit
@@ -177,6 +196,131 @@ class VisitService
         $this->auditLogService->log($user->id, 'visit.checkout', Visit::class, $visit->id, null, $visit->fresh()->toArray());
 
         return $visit->fresh([...self::WITH, 'activities']);
+    }
+
+    /** Timeline "Activity Canvassing": aktivitas tercatat (check-in/check-out) + dokumen Order/
+     *  Pembayaran/Retur milik customer yang sama, dibuat selama rentang kunjungan ini berlangsung
+     *  (check-in sampai check-out, atau sampai sekarang kalau masih berjalan). Tidak pakai relasi
+     *  visit_id eksplisit -- korelasi lewat customer+waktu, sesuai desain di mockup Figma. */
+    public function timeline(Visit $visit): array
+    {
+        $visit->loadMissing(['activities', 'customer', 'lead']);
+        $customerId = $visit->customer_id ?? $visit->lead?->customer_id;
+
+        $items = $visit->activities->map(fn(VisitActivity $a) => $this->mapVisitActivity($a))->all();
+
+        if ($customerId) {
+            $start = $visit->checkin_at;
+            $end = $visit->checkout_at ?? now();
+
+            foreach (SalesOrder::where('customer_id', $customerId)->whereBetween('created_at', [$start, $end])->with('lines')->get() as $o) {
+                $items[] = [
+                    'kind' => 'order',
+                    'title' => 'Order dibuat',
+                    'subtitle' => "{$o->order_number} · Rp " . number_format((float) $o->total, 0, ',', '.') . " · {$o->lines->count()} line item",
+                    'at' => $o->created_at,
+                ];
+            }
+
+            foreach (Payment::where('customer_id', $customerId)->whereBetween('created_at', [$start, $end])->with('invoice')->get() as $p) {
+                $items[] = [
+                    'kind' => 'payment',
+                    'title' => 'Pembayaran dicatat',
+                    'subtitle' => trim(($p->invoice->invoice_number ?? '') . ' · Rp ' . number_format((float) $p->amount, 0, ',', '.') . " diterima ({$p->method})"),
+                    'at' => $p->created_at,
+                ];
+            }
+
+            foreach (ReturnRequest::where('customer_id', $customerId)->whereBetween('created_at', [$start, $end])->with('lines.product')->get() as $r) {
+                $line = $r->lines->first();
+                $items[] = [
+                    'kind' => 'return',
+                    'title' => 'Retur diajukan',
+                    'subtitle' => trim("{$r->return_number}" . ($line ? ' · ' . rtrim(rtrim(number_format((float) $line->qty, 2), '0'), '.') . " {$line->product->description}" : '') . ($r->reason ? " ({$r->reason})" : '')),
+                    'at' => $r->created_at,
+                ];
+            }
+        }
+
+        usort($items, fn($a, $b) => strtotime((string) $a['at']) <=> strtotime((string) $b['at']));
+
+        return $items;
+    }
+
+    /** Riwayat kunjungan 1 hari: ringkasan check-in/checkout + badge Order/Pembayaran/Retur/Journey per kunjungan. */
+    public function dailyList(User $user, string $date): array
+    {
+        $visits = Visit::with(['customer', 'lead'])
+            ->where('salesperson_id', $user->id)
+            ->whereDate('checkin_at', $date)
+            ->orderBy('checkin_at')
+            ->get();
+
+        $rows = $visits->map(function (Visit $v) {
+            $start = $v->checkin_at;
+            $end = $v->checkout_at ?? now();
+            $badges = [];
+
+            if ($v->customer_id) {
+                foreach (SalesOrder::where('customer_id', $v->customer_id)->whereBetween('created_at', [$start, $end])->get() as $o) {
+                    $badges[] = ['label' => "Order {$o->order_number}", 'tone' => 'green'];
+                }
+                foreach (Payment::where('customer_id', $v->customer_id)->whereBetween('created_at', [$start, $end])->get() as $p) {
+                    $badges[] = ['label' => "Bayar Rp " . number_format((float) $p->amount, 0, ',', '.'), 'tone' => 'green'];
+                }
+                foreach (ReturnRequest::where('customer_id', $v->customer_id)->whereBetween('created_at', [$start, $end])->get() as $r) {
+                    $badges[] = ['label' => "Retur {$r->return_number}", 'tone' => 'green'];
+                }
+            }
+
+            if ($v->lead_id) {
+                foreach (LeadActivity::where('lead_id', $v->lead_id)->where('activity_type', 'STAGE_CHANGE')->whereBetween('created_at', [$start, $end])->get() as $a) {
+                    $badges[] = ['label' => $a->notes ?: 'Journey diperbarui', 'tone' => 'amber']; // Dugaan: teks dari LeadActivity.notes apa adanya, bukan reka ulang mockup
+                }
+            }
+
+            return [
+                'visit_id' => $v->id,
+                'customer_name' => $v->customer->name ?? $v->lead->business_name ?? 'Customer',
+                'checkin_at' => $v->checkin_at,
+                'checkout_at' => $v->checkout_at,
+                'duration_minutes' => $v->duration_minutes,
+                'is_open' => is_null($v->checkout_at),
+                'badges' => $badges,
+            ];
+        })->values();
+
+        return [
+            'date' => $date,
+            'total' => $rows->count(),
+            'ongoing' => $rows->where('is_open', true)->count(),
+            'done' => $rows->where('is_open', false)->count(),
+            'visits' => $rows->all(),
+        ];
+    }
+
+    private function mapVisitActivity(VisitActivity $a): array
+    {
+        return match ($a->activity_type) {
+            'CHECKIN' => [
+                'kind' => 'checkin',
+                'title' => 'Check-in',
+                'subtitle' => isset($a->meta['distance']) ? round($a->meta['distance']) . ' m dari lokasi terdaftar (GPS tervalidasi)' : null,
+                'at' => $a->created_at,
+            ],
+            'CHECKOUT' => [
+                'kind' => 'checkout',
+                'title' => 'Check-out',
+                'subtitle' => $a->meta['visit_result'] ?? null,
+                'at' => $a->created_at,
+            ],
+            default => [
+                'kind' => 'task',
+                'title' => $a->activity_type,
+                'subtitle' => $a->notes,
+                'at' => $a->created_at,
+            ],
+        };
     }
 
     public function haversineMeters(float $lat1, float $lon1, float $lat2, float $lon2): float

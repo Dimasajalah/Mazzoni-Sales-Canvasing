@@ -8,6 +8,8 @@ use App\Models\User;
 use App\Services\CustomerService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use App\Models\Quote;
+use App\Models\SalesOrder;
 
 class CustomerController extends Controller
 {
@@ -23,6 +25,37 @@ class CustomerController extends Controller
         }
 
         return ApiResponse::success($this->customerService->list($filters, (int) $request->get('per_page', 20)));
+    }
+
+    /** Tanggal quote/order terakhir per customer & per lead, untuk fitur Sort di halaman Customers. */
+    public function activityDates(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $isSales = $user->role === 'sales';
+
+        $quotesByCustomer = Quote::whereNotNull('customer_id')
+            ->when($isSales, fn ($q) => $q->where('salesperson_id', $user->id))
+            ->selectRaw('customer_id, MAX(entry_date) as last_date')
+            ->groupBy('customer_id')
+            ->pluck('last_date', 'customer_id');
+
+        $quotesByLead = Quote::whereNotNull('lead_id')
+            ->when($isSales, fn ($q) => $q->where('salesperson_id', $user->id))
+            ->selectRaw('lead_id, MAX(entry_date) as last_date')
+            ->groupBy('lead_id')
+            ->pluck('last_date', 'lead_id');
+
+        $ordersByCustomer = SalesOrder::whereNotNull('customer_id')
+            ->when($isSales, fn ($q) => $q->where('salesperson_id', $user->id))
+            ->selectRaw('customer_id, MAX(order_date) as last_date')
+            ->groupBy('customer_id')
+            ->pluck('last_date', 'customer_id');
+
+        return ApiResponse::success([
+            'quotes_by_customer' => $quotesByCustomer,
+            'quotes_by_lead' => $quotesByLead,
+            'orders_by_customer' => $ordersByCustomer,
+        ]);
     }
 
     public function store(Request $request): JsonResponse

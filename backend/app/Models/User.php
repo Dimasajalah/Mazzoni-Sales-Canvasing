@@ -26,6 +26,7 @@ class User extends Authenticatable
         'territory',
         'active',
         'last_login_at',
+        'person_contact_id', 'role_name', 'role_code', 'reports_to'
     ];
 
     public const SALES_DEALMAKER = 'DEALMAKER';

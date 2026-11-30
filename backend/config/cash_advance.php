@@ -7,7 +7,7 @@ return [
     // Dokumen dengan ApplyDate sebelum tanggal ini tidak diberitahukan.
     // Kosong = kemarin, supaya dokumen lama tidak membanjiri notifikasi saat pertama kali jalan.
     'notify_since' => env('CASH_ADVANCE_NOTIFY_SINCE'),
-    'default_lookback_days' => 1,
+    'default_lookback_days' => 3,
 
     // Kolom tabel users yang dicocokkan dengan Mobile App User ID (urut prioritas; kolom yang tidak ada dilewati).
     'user_match_columns' => array_values(array_filter(array_map('trim', explode(',', (string) env('CASH_ADVANCE_USER_COLUMNS', 'username,email,name'))))),
@@ -27,6 +27,18 @@ return [
         'top' => 1000,
     ],
 
+    // Sementara, sampai UD02_BMT_SalesCashDesk terisi & nama field-nya dipastikan di Epicor (FDD 2.3):
+    // pemetaan Sales ID -> CashDeskID. Format env: "sales1:Desk1,sales2:Desk2".
+    // Ganti ke baca UD02 langsung begitu tabelnya siap -- lihat catatan di EpicorPettyCashDashboardSource.
+    'sales_cash_desk_map' => collect(explode(',', (string) env('CASH_ADVANCE_DESK_MAP', 'rizki.pratama12:Rizki')))
+        ->filter()
+        ->mapWithKeys(function ($pair) {
+            [$sales, $desk] = array_pad(explode(':', $pair, 2), 2, null);
+            return [trim((string) $sales) => trim((string) $desk)];
+        })
+        ->filter()
+        ->all(),
+
     // Nama kolom BAQ yang dicoba (berurutan, tanpa membedakan huruf besar-kecil). Nama REST BAQ biasanya Tabel_Field.
     'columns' => [
         'doc_key' => ['PCashDoc_SysRowID', 'SysRowID', 'DocKey'],
@@ -40,6 +52,9 @@ return [
         'currency' => ['PCashDoc_CurrencyCode', 'CurrencyCode', 'Currency'],
         'recipient' => ['DeskTo_MobileAppUserID_c', 'PCashDesk_MobileAppUserID_c', 'MobileAppUserID_c', 'RecipientRef'],
     ],
+
+    // Versi staging: Sales ID yang dianggap sudah terdaftar di UD02_BMT_SalesCashDesk (uji E-01, FDD skenario tes #2).
+    'staging_desk_users' => array_values(array_filter(array_map('trim', explode(',', (string) env('CASH_ADVANCE_STAGING_DESK_USERS', 'rizki.pratama12'))))),
 
     // Dashboard Cash Advance (FDD Sales Mobile - Cash Advance v1.0, 26 Okt 2026) — menyusul setelah BAQ dikonfirmasi.
     'dashboard_baq' => [

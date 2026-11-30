@@ -1,5 +1,5 @@
 <?php
-
+//backend/app/Models/Payment.php
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
@@ -9,7 +9,7 @@ class Payment extends Model
 {
     protected $fillable = [
         'customer_id', 'invoice_id', 'amount', 'method', 'reference',
-        'payment_date', 'salesperson_id', 'notes',
+        'payment_date', 'salesperson_id', 'notes', 'visit_id', 'proof_path',
     ];
 
     protected function casts(): array

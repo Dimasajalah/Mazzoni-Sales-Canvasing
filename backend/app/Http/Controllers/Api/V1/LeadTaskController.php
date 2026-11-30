@@ -93,9 +93,11 @@ class LeadTaskController extends Controller
             'conclusion' => ['required', Rule::in(['NEXT', 'WIN', 'LOSE'])],
             'next_template_id' => ['nullable', 'integer', 'exists:task_templates,id'],
             'reason_code' => ['nullable', 'string', 'max:100'],
-            'task_status' => ['nullable', Rule::in(['Process', 'WaitCust', 'Hold', 'In Progress'])],
+            'task_status' => ['nullable', Rule::in(['Process', 'WaitCust', 'Hold', 'In Progress', 'Approve', 'Reject'])],
             'remark' => ['nullable', 'string', 'max:500'],
             'due_date' => ['nullable', 'date'],
+            'create_order' => ['nullable', 'boolean'],
+            'sales_rep_code' => ['nullable', 'string', 'max:20'],
         ]);
 
         $finished = $this->service->conclude($task, $data['conclusion'], $request->user(), $data);

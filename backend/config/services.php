@@ -41,5 +41,6 @@ return [
         'password'   => env('EPICOR_PASSWORD'),
         'api_key'    => env('EPICOR_API_KEY'),
         'verify_ssl' => env('EPICOR_VERIFY_SSL', true),
+        'customer_baq' => env('EPICOR_CUSTOMER_BAQ', 'zIWCustomer'),
     ],
 ];

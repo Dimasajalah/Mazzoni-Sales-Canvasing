@@ -57,6 +57,7 @@ class Lead extends Model
 
     protected $fillable = [
         'business_name',
+        'customer_code',
         'owner_name',
         'address',
         'city',
@@ -204,8 +205,13 @@ class Lead extends Model
 
     public function getStorePhotoUrlAttribute(): ?string
     {
-        return $this->store_photo_path
-            ? Storage::disk('public')->url($this->store_photo_path)
-            : null;
+        if (! $this->store_photo_path) {
+            return null;
+        }
+
+        /** @var \Illuminate\Filesystem\FilesystemAdapter $disk */
+        $disk = Storage::disk('public');
+
+        return $disk->url($this->store_photo_path);
     }
 }

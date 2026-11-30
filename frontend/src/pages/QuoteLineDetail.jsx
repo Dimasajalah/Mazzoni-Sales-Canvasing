@@ -1,32 +1,42 @@
 // frontend/src/pages/QuoteLineDetail.jsx
-// Dokumen hal. 34 (10c Quotation — Line Detail): satu Line (QuoteDtl): identitas produk, konversi UOM, harga, dan diskon Line.
-// Juga dipakai sebagai layar peninjauan Line baru dari 10f (/quotes/:id/lines/new?sample=… atau ?product=…): Line baru
-// baru tersimpan saat Save Line ditekan.
+// Figma 09c (Line Detail): satu Line (QuoteDtl): identitas produk, konversi UOM, harga, diskon, tanggal, komentar, dan total.
+// Juga dipakai sebagai layar peninjauan Line baru dari Add Line (/quotes/:id/lines/new?sample=… atau ?product=…).
 import { useEffect, useState } from 'react'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { getApprovedSamples, getQuote, saveQuoteLines, searchQuoteProducts } from '../api'
-import { Field } from '../components/Field'
 import { NumInput } from '../components/NumInput'
 import { Screen } from '../components/ui'
 import { useUi } from '../context/UiContext'
+import { useShortScrollThumb } from '../hooks/useShortScrollThumb'
 import { useHideBottomNav } from '../lib/useHideBottomNav'
 import { fmtIdr } from '../lib/money'
+import '../styles/customerdetail.css'
 import '../styles/taskpage.css'
+import '../styles/journeytaskinfo.css'
+import '../styles/quotedetail.css'
+import '../styles/quotelinedetail.css'
 
-const trimPct = (n) => String(Math.round(Number(n) * 100) / 100)
-const isUnregistered = (l) => Boolean(l.product) && !l.product.epicor_part_num
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+const longD = (v) => {
+  if (!v) return '—'
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v))
+  const d = m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : new Date(v)
+  return Number.isNaN(d.getTime()) ? '—' : `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`
+}
+const nf = (v) => Number(v || 0).toLocaleString('id-ID')
+const r2 = (v) => Math.round(Number(v || 0) * 100) / 100
 const autoOf = (l) => {
   const g = Number(l.gramasi_gr)
   return g > 0 ? Math.round((Number(l.qty_kg) * 1000) / g) : 0
 }
 
-/** Identitas produk sebuah baris: product_id bila ada, dan tautan ke sample (untuk "Already on Line N") bila ada. */
+/** Identitas produk sebuah baris: product_id bila ada, dan tautan ke sample bila ada. */
 const identityOf = (l) => ({
   ...(l.product_id ? { product_id: l.product_id } : {}),
   ...(l.product_sample_id ? { sample_id: l.product_sample_id } : {}),
 })
 
-/** Baris lain pada Quotation dikirim ulang apa adanya (termasuk Qty Converted yang pernah ditimpa). */
+/** Baris lain pada Quotation dikirim ulang apa adanya (termasuk Qty Converted yang pernah ditimpa dan komentarnya). */
 function keepLine(l) {
   const out = {
     ...identityOf(l),
@@ -38,16 +48,18 @@ function keepLine(l) {
     disc2_percent: Number(l.disc2_percent || 0),
     disc3_percent: Number(l.disc3_percent || 0),
     disc4_percent: Number(l.disc4_percent || 0),
+    notes: l.notes ?? null,
+    description: l.description || null,
+    prod_code: l.prod_code || null,
   }
   if (Number(l.qty_pcs) !== autoOf(l)) out.qty_pcs = Number(l.qty_pcs)
   return out
 }
 
-const BLANK = { qty_pcs: 0, strata_percent: 0, disc1_percent: 0, disc2_percent: 0, disc3_percent: 0, disc4_percent: 0 }
+const BLANK = { qty_pcs: 0, strata_percent: 0, disc1_percent: 0, disc2_percent: 0, disc3_percent: 0, disc4_percent: 0, notes: null }
 
-/** Line baru dari sample yang disetujui: identitas dan Packaging terisi dari sample; Qty dan harga diisi di layar ini. */
 function draftFromSample(s) {
-  const registered = s.registered_product_id ?? null // item Reguler: produk yang sudah teregister sebagai Part Epicor
+  const registered = s.registered_product_id ?? null
   return {
     ...BLANK,
     id: 'new',
@@ -62,7 +74,6 @@ function draftFromSample(s) {
   }
 }
 
-/** Line kosong (manual): produk dari katalog, tanpa badge sample yang disetujui. */
 function draftFromProduct(p) {
   return {
     ...BLANK,
@@ -73,61 +84,165 @@ function draftFromProduct(p) {
     qty_kg: null,
     gramasi_gr: null,
     unit_price: p.price === null || p.price === undefined ? null : Number(p.price),
-    product: { part_num: p.part_num, revision: p.revision, product_group: p.product_group, epicor_part_num: p.epicor_part_num },
+    product: { part_num: p.part_num, revision: p.revision, product_group: p.product_group, epicor_part_num: p.epicor_part_num, moq_kg: p.moq_kg },
+    source_followup: null,
+  }
+}
+
+
+/** Line Detail kosong (FDD 4.6 B09): Add membuka form tanpa produk; Part/Rev/Product Group diketik. */
+function draftBlank() {
+  return {
+    ...BLANK,
+    id: 'new',
+    product_id: null,
+    product_sample_id: null,
+    description: '',
+    qty_kg: null,
+    gramasi_gr: null,
+    unit_price: null,
+    product: { part_num: '', revision: null, product_group: '', epicor_part_num: null },
     source_followup: null,
   }
 }
 
 /** Diskon berjenjang: strata dulu, lalu Disc 1-4; tiap kolom memotong sisa harga (sama dengan hitungan server). */
-function breakdown(gross, strata, discs) {
+function netOf(gross, strata, discs) {
   let remaining = gross
-  const rows = []
-  if (strata > 0) {
-    const a = (remaining * strata) / 100
-    remaining -= a
-    rows.push({ key: 's', label: `Strata (${trimPct(strata)}%)`, amount: a })
-  }
-  discs.forEach((p, i) => {
-    if (p > 0) {
-      const a = (remaining * p) / 100
-      remaining -= a
-      rows.push({ key: `d${i}`, label: `Disc ${i + 1} (${trimPct(p)}%)`, amount: a })
-    }
-  })
-  return { rows, total: Math.round(remaining * 100) / 100 }
+    ;[strata, ...discs].forEach((p) => {
+      if (p > 0) remaining -= (remaining * p) / 100
+    })
+  return r2(remaining)
 }
+
+/** Kotak harga dengan awalan Rp dan pemisah ribuan (Figma: "Rp  15.000"). */
+function MoneyInput({ value, onChange, readOnly }) {
+  const text = value === null || value === undefined ? '' : Number(value).toLocaleString('id-ID')
+  return (
+    <div className="qd-box qld-money">
+      <span>Rp</span>
+      <input
+        inputMode="numeric"
+        value={text}
+        readOnly={readOnly}
+        onChange={(e) => {
+          const d = e.target.value.replace(/\D/g, '')
+          onChange(d === '' ? null : Number(d))
+        }}
+      />
+    </div>
+  )
+}
+
+function UomSelect({ value, onChange, options, disabled }) {
+  return (
+    <select className="qd-box" value={value} onChange={(e) => onChange(e.target.value)} disabled={disabled}>
+      {options.map((o) => (
+        <option key={o.value} value={o.value}>{o.label}</option>
+      ))}
+    </select>
+  )
+}
+
+const KG_GR = [{ value: 'KG', label: 'Kg' }, { value: 'GR', label: 'Gr' }]
+const GR_KG = [{ value: 'GR', label: 'Gr' }, { value: 'KG', label: 'Kg' }]
+const PCS = [{ value: 'PCS', label: 'PCS' }]
 
 function LineForm({ quote, line, index, isNew, closed, onSaved, showToast }) {
   const lines = quote.lines || []
+  const product = line.product || {}
+  // Part/Rev/Product Group hanya bisa diketik pada Line kosong; pada Line yang sudah punya produk, menunggu Part Resolve List (4.10).
+  const typedNew = !line.product_id && !line.product_sample_id
+  const idLocked = closed || !typedNew
   const gr0 = Number(line.gramasi_gr) || 0
   const kg0 = Number(line.qty_kg) || null
   const auto0 = autoOf(line)
-  const strata = Number(line.strata_percent) || 0
+  const pcs0 = Number(line.qty_pcs) !== auto0 ? Number(line.qty_pcs) : null
+  const price0 = line.unit_price === null || line.unit_price === undefined ? null : Number(line.unit_price)
+  const discs0 = [1, 2, 3, 4].map((i) => Number(line[`disc${i}_percent`]) || 0)
 
-  const [kg, setKg] = useState(kg0)
+  const [qty, setQty] = useState(kg0)
+  const [qtyUom, setQtyUom] = useState('KG')
   const [pack, setPack] = useState(gr0 || null)
-  const [unit, setUnit] = useState('GR')
-  const [pcsOverride, setPcsOverride] = useState(Number(line.qty_pcs) !== auto0 ? Number(line.qty_pcs) : null)
-  const [price, setPrice] = useState(line.unit_price === null || line.unit_price === undefined ? null : Number(line.unit_price))
-  const [discs, setDiscs] = useState([1, 2, 3, 4].map((i) => Number(line[`disc${i}_percent`]) || 0))
+  const [packUom, setPackUom] = useState('GR')
+  const [pcsOverride, setPcsOverride] = useState(pcs0)
+  const [price, setPrice] = useState(price0)
+  const [discs, setDiscs] = useState(discs0)
+  const [notes, setNotes] = useState(line.notes || '')
+  // FDD 4.7 B01: Product Group = QuoteDtl.ProdCode (kode Epicor), dropdown dari daftar Product Group Epicor.
+  const [group, setGroup] = useState(line.prod_code || '')
+  const [groups, setGroups] = useState(line.prod_code ? [{ code: line.prod_code, description: '' }] : [])
+  const [moq, setMoq] = useState(product.moq_kg != null ? Number(product.moq_kg) : null)
+  const [moqUom, setMoqUom] = useState('KG')
+  const [part, setPart] = useState(product.part_num || '')
+  const [rev, setRev] = useState(product.revision != null ? String(product.revision) : '')
+  const [desc] = useState(line.description || product.description || '')
   const [busy, setBusy] = useState(false)
+  const { scrollRef, trackRef, thumbRef } = useShortScrollThumb(`line:${line.id}`)
 
-  const grams = unit === 'KG' ? (pack || 0) * 1000 : pack || 0
+  useEffect(() => {
+    let alive = true
+    searchQuoteProducts(quote.id, {})
+      .then((res) => {
+        if (!alive) return
+        const list = Array.isArray(res?.prod_groups) ? res.prod_groups : []
+        const cur = line.prod_code
+        setGroups(cur && !list.some((g) => g.code === cur) ? [{ code: cur, description: '' }, ...list] : list)
+      })
+      .catch(() => { })
+    return () => {
+      alive = false
+    }
+  }, [quote.id, line.prod_code])
+
+  const kg = qty === null ? null : qtyUom === 'GR' ? qty / 1000 : qty
+  const grams = pack === null ? 0 : packUom === 'KG' ? pack * 1000 : pack
   const autoPcs = kg > 0 && grams > 0 ? Math.round((kg * 1000) / grams) : 0
   const pcs = pcsOverride ?? autoPcs
-  const gross = pcs * (price || 0)
-  const { rows, total } = breakdown(gross, strata, discs)
-  const custom = isUnregistered(line)
-  const product = line.product || {}
-  const qtyChanged = kg !== kg0
-
   const setDisc = (i, v) => setDiscs((d) => d.map((x, k) => (k === i ? v ?? 0 : x)))
 
-  const persist = async (nextLines, message) => {
+  // FDD 4.7 B12: total per Line dihitung Epicor dan hanya dibaca (Ext Price, Less Discount, Total).
+  const totalKg = r2(kg || 0)
+  const totalGross = Number(line.epicor_ext_price || 0)
+  const totalDisc = Math.abs(Number(line.epicor_less_discount || 0))
+  const totalNet = Number(line.epicor_total_price || 0)
+  // FDD 4.7 B13: Save aktif setelah Part dan Qty Order terisi.
+  const canSave = part.trim() !== '' && kg > 0
+
+  const save = async () => {
+    // FDD 4.7 B13: hanya Part dan Qty Order yang wajib. Package Size boleh kosong; Unit Price terisi dari Price List Epicor (B08).
+    if (!(kg > 0)) {
+      showToast('Isi Qty Order', { warn: true })
+      return
+    }
+
+    const typed = !line.product_id && !line.product_sample_id
+    if (typed && !part.trim()) {
+      showToast('Isi Part', { warn: true })
+      return
+    }
+
+    const edited = {
+      ...identityOf(line),
+      ...(typed ? { part_num: part.trim(), ...(rev.trim() ? { revision: Number(rev) } : {}) } : {}),
+      qty_kg: kg,
+      packaging_id: grams === gr0 ? line.packaging_id ?? null : null,
+      gramasi_gr: grams,
+      unit_price: price ?? 0,
+      disc1_percent: discs[0],
+      disc2_percent: discs[1],
+      disc3_percent: discs[2],
+      disc4_percent: discs[3],
+      notes: notes.trim() || null,
+      description: desc.trim() || null,
+      prod_code: group || null,
+      ...(pcsOverride !== null && pcsOverride !== autoPcs ? { qty_pcs: pcsOverride } : {}),
+    }
+    const next = isNew ? [...lines.map(keepLine), edited] : lines.map((l, i) => (i === index ? edited : keepLine(l)))
     setBusy(true)
     try {
-      await saveQuoteLines(quote.id, nextLines)
-      showToast(message)
+      await saveQuoteLines(quote.id, next)
+      showToast(isNew ? 'Line ditambahkan' : 'Line tersimpan')
       onSaved()
     } catch (err) {
       showToast(err?.message || 'Gagal menyimpan Line', { error: true })
@@ -136,140 +251,102 @@ function LineForm({ quote, line, index, isNew, closed, onSaved, showToast }) {
     }
   }
 
-  const save = () => {
-    if (!(kg > 0) || !(grams > 0) || price === null) {
-      showToast('Isi Qty Order, Packaging, dan Price / PCS', { warn: true })
-      return
-    }
-    const edited = {
-      ...identityOf(line),
-      qty_kg: kg,
-      packaging_id: grams === gr0 ? line.packaging_id ?? null : null,
-      gramasi_gr: grams,
-      unit_price: price,
-      disc1_percent: discs[0],
-      disc2_percent: discs[1],
-      disc3_percent: discs[2],
-      disc4_percent: discs[3],
-      ...(pcsOverride !== null && pcsOverride !== autoPcs ? { qty_pcs: pcsOverride } : {}),
-    }
-    const next = isNew ? [...lines.map(keepLine), edited] : lines.map((l, i) => (i === index ? edited : keepLine(l)))
-    persist(next, isNew ? 'Line ditambahkan' : 'Line tersimpan')
-  }
-
-  const remove = () => {
-    if (isNew) {
-      onSaved() // Line baru belum tersimpan: cukup dibuang
-      return
-    }
-    // eslint-disable-next-line no-alert
-    if (!window.confirm('Remove this line from the Quotation?')) return
-    persist(
-      lines.filter((_, i) => i !== index).map(keepLine),
-      'Line dihapus',
-    )
-  }
-
   return (
-    <div className="tp-form">
-      <div className="ld-card">
-        {line.source_followup ? (
-          <span className="ld-chip blue">
-            Pulled from Follow Up Sample {line.source_followup.number} · Reason: {line.source_followup.reason}
-          </span>
-        ) : null}
-        {custom ? <span className="ld-chip gold">Custom B2B — not yet a registered Part</span> : null}
-
-        <div className="qh-kvbox" style={{ marginTop: 8 }}>
-          <div className="qh-kv">
-            <span>Product Group</span>
-            <b className="ld-blue">
-              {product.product_group || '—'} <span aria-hidden="true">⌄</span>
-            </b>
+    <>
+      <div className="cd-scroll" ref={scrollRef}>
+        <div className="qd-card">
+          <div className="qld-ct">Line Detail</div>
+          <div className="qld-f">
+            <span className="qd-lb">Product Group</span>
+            <select className="qd-box" value={group} onChange={(e) => setGroup(e.target.value)} disabled={closed}>
+              {!group ? <option value="">—</option> : null}
+              {groups.map((g) => (
+                <option key={g.code} value={g.code}>{g.description ? `${g.code} — ${g.description}` : g.code}</option>
+              ))}
+            </select>
           </div>
-          <div className="qh-kv"><span>{custom ? 'Part (free text)' : 'Part'}</span><b>{product.part_num || '—'}</b></div>
-          <div className="qh-kv"><span>{custom ? 'Rev (free text)' : 'Rev'}</span><b>{product.revision || '—'}</b></div>
-          <div className="qh-kv"><span>Description</span><b>{line.description || product.description || '—'}</b></div>
-        </div>
-
-        <div className="ld-grid2">
-          <Field label="Qty Order (KG) *" style={{ margin: 0 }}>
-            <NumInput value={kg} onChange={setKg} readOnly={closed} />
-          </Field>
-          <div className="field" style={{ margin: 0 }}>
-            <label>Packaging *</label>
-            <div className="ld-pack">
-              <NumInput aria-label="Packaging" value={pack} onChange={setPack} readOnly={closed} />
-              <select aria-label="Packaging unit" value={unit} onChange={(e) => setUnit(e.target.value)} disabled={closed}>
-                <option value="GR">GR</option>
-                <option value="KG">KG</option>
-              </select>
+          <div className="qd-grid2 qld-f">
+            <div><span className="qd-lb">MOQ</span><NumInput className="qd-box" value={moq} onChange={setMoq} readOnly={closed} /></div>
+            <div><span className="qd-lb">UOM</span><UomSelect value={moqUom} onChange={setMoqUom} options={KG_GR} disabled={closed} /></div>
+          </div>
+          <div className="qd-grid2 qld-f">
+            <div><span className="qd-lb">Part</span><input className="qd-box" value={part} onChange={(e) => setPart(e.target.value)} readOnly={idLocked} /></div>
+            <div><span className="qd-lb">Rev</span><input className="qd-box" value={rev} onChange={(e) => setRev(e.target.value)} readOnly={idLocked} /></div>
+          </div>
+          <div className="qld-f">
+            <span className="qd-lb">Description</span>
+            <input className="qd-box" value={desc} readOnly />
+          </div>
+          <div className="qd-grid2 qld-f">
+            <div><span className="qd-lb">Qty Order</span><NumInput className="qd-box" value={qty} onChange={setQty} readOnly={closed} /></div>
+            <div><span className="qd-lb">UOM</span><UomSelect value={qtyUom} onChange={setQtyUom} options={KG_GR} disabled={closed} /></div>
+          </div>
+          <div className="qd-grid2 qld-f">
+            <div>
+              <span className="qd-lb">Qty Converted</span>
+              <NumInput className="qd-box" value={pcs} onChange={(v) => setPcsOverride(v === null || v === autoPcs ? null : v)} readOnly={closed} />
             </div>
+            <div><span className="qd-lb">UOM</span><UomSelect value="PCS" onChange={() => { }} options={PCS} disabled={closed} /></div>
+          </div>
+          <div className="qd-grid2 qld-f">
+            <div><span className="qd-lb">Package Size</span><NumInput className="qd-box" value={pack} onChange={setPack} readOnly={closed} /></div>
+            <div><span className="qd-lb">UOM</span><UomSelect value={packUom} onChange={setPackUom} options={GR_KG} disabled={closed} /></div>
+          </div>
+          <div className="qld-f">
+            <span className="qd-lb">Unit Price</span>
+            <MoneyInput value={price} onChange={setPrice} readOnly />
           </div>
         </div>
 
-        <div className="ld-grid2" style={{ marginTop: 10 }}>
-          <Field label="Qty Converted (PCS)" style={{ margin: 0 }}>
-            <NumInput
-              className={pcsOverride === null ? 'ld-auto' : ''}
-              value={pcs}
-              onChange={(v) => setPcsOverride(v === null || v === autoPcs ? null : v)}
-              readOnly={closed}
-            />
-          </Field>
-          <Field label="Price / PCS (Rp) *" style={{ margin: 0 }}>
-            <NumInput value={price} onChange={setPrice} readOnly={closed} />
-          </Field>
-        </div>
-
-        <p className="ld-note">
-          Qty Order (KG) ÷ Packaging (GR → converted to KG) = Qty Converted (PCS) auto-calculates — same UOM Class conversion
-          Epicor runs — but can be overridden here if the actual pack count differs. A &quot;Reguler&quot; catalog item is
-          already a registered Part; this custom B2B formula only gets searched &amp; bound to a real Part later, at Sales Order
-          creation.
-        </p>
-
-        <div className="ld-gross">
-          <span>Gross Value</span>
-          <span>{fmtIdr(gross)}</span>
-        </div>
-      </div>
-
-      <div className="ld-card">
-        <div className="qh-title">Line Discount</div>
-        <div className="ld-disc">
-          {discs.map((d, i) => (
-            <Field key={i} label={`Disc ${i + 1} (%)`} style={{ margin: 0 }}>
-              <NumInput value={d} onChange={(v) => setDisc(i, v)} readOnly={closed} />
-            </Field>
-          ))}
-        </div>
-        <p className="ld-note" style={{ marginBottom: 0 }}>Discount is applied per Line in Epicor, not at the Quote Header.</p>
-      </div>
-
-      <div className="qh-totals">
-        <div className="qh-trow"><span>Line Gross</span><span>{fmtIdr(gross)}</span></div>
-        {rows.map((r) => (
-          <div className="qh-trow" key={r.key}>
-            <span>{r.label}</span>
-            <span>− {fmtIdr(r.amount)}</span>
+        <div className="qd-card">
+          <div className="qd-ct">Line Discount</div>
+          <div className="qld-disc">
+            {discs.map((d, i) => (
+              <div key={i}>
+                <span className="qd-lb">{`Disc ${i + 1} (%)`}</span>
+                <NumInput className="qd-box" value={d} onChange={(v) => setDisc(i, v)} readOnly={closed} />
+              </div>
+            ))}
           </div>
-        ))}
-        <div className="qh-trow deal"><span>Line Total</span><span>{fmtIdr(total)}</span></div>
-        {strata > 0 && qtyChanged ? (
-          <div className="qh-tfoot">Diskon strata mengikuti Qty dan dihitung ulang saat disimpan.</div>
-        ) : null}
+        </div>
+
+        <div className="qd-card">
+          <div className="qd-ct">Dates</div>
+          <div className="qd-grid2">
+            <div><span className="qd-lb">Need by</span><div className="qd-box sm ro">{longD(line.need_by_date)}</div></div>
+            <div><span className="qd-lb">Ship by</span><div className="qd-box sm ro">{longD(line.ship_by_date)}</div></div>
+          </div>
+        </div>
+
+        <div className="qd-cm">
+          <span className="qd-lb">Comment Quote/Order</span>
+          <textarea
+            className="qd-text"
+            rows={3}
+            maxLength={2000}
+            placeholder="What was introduced, prospect's initial reaction, etc."
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            readOnly={closed}
+          />
+        </div>
+
+        <div className="qd-tot">
+          <div className="qd-tr"><span>Total Qty</span><span>{nf(totalKg)} Kg</span></div>
+          <div className="qd-tr"><span>Total Gross</span><span>{fmtIdr(totalGross)}</span></div>
+          <div className="qd-tr"><span>Total Disc</span><span>− {fmtIdr(totalDisc)}</span></div>
+          <div className="qd-td" />
+          <div className="qd-tr big"><span>Total</span><span>{fmtIdr(totalNet)}</span></div>
+        </div>
       </div>
 
-      <div className="ld-foot">
-        <button type="button" className="ld-save" onClick={save} disabled={busy || closed}>
-          {busy ? 'Menyimpan…' : 'Save Line — Back to Lines List'}
-        </button>
-        <button type="button" className="ld-remove" onClick={remove} disabled={busy || (closed && !isNew)}>
-          {isNew ? 'Discard Line' : 'Remove Line'}
+      <div className="lts-track" ref={trackRef} aria-hidden="true"><i className="lts-thumb" ref={thumbRef} /></div>
+      <div className="qld-savebar">
+      <button type="button" className="qld-save" onClick={save} disabled={busy || closed || !canSave}>
+          {busy ? 'Menyimpan…' : 'Save'}
         </button>
       </div>
-    </div>
+    </>
   )
 }
 
@@ -290,40 +367,40 @@ export default function QuoteLineDetail() {
 
   useEffect(() => {
     let alive = true
-    ;(async () => {
-      try {
-        const q = await getQuote(id)
-        let d = null
-        let why = null
-        if (q && isNew) {
-          if (sampleParam) {
-            const list = await getApprovedSamples(id)
-            const s = (Array.isArray(list) ? list : list?.data || []).find((x) => String(x.id) === String(sampleParam))
-            if (!s) why = 'Sample yang disetujui tidak ditemukan.'
-            else if (s.used_on_line) why = `Sample ini sudah dipakai di Line ${s.used_on_line}.`
-            else d = draftFromSample(s)
-          } else if (productParam) {
-            const res = await searchQuoteProducts(id, { id: productParam })
-            const p = (res?.products || [])[0]
-            if (!p) why = 'Produk tidak ditemukan.'
-            else d = draftFromProduct(p)
-          } else {
-            why = 'Pilih sample atau produk dari layar Add Line.'
+      ; (async () => {
+        try {
+          const q = await getQuote(id)
+          let d = null
+          let why = null
+          if (q && isNew) {
+            if (sampleParam) {
+              const list = await getApprovedSamples(id)
+              const s = (Array.isArray(list) ? list : list?.data || []).find((x) => String(x.id) === String(sampleParam))
+              if (!s) why = 'Sample yang disetujui tidak ditemukan.'
+              else if (s.used_on_line) why = `Sample ini sudah dipakai di Line ${s.used_on_line}.`
+              else d = draftFromSample(s)
+            } else if (productParam) {
+              const res = await searchQuoteProducts(id, { id: productParam })
+              const p = (res?.products || [])[0]
+              if (!p) why = 'Produk tidak ditemukan.'
+              else d = draftFromProduct(p)
+            } else {
+              d = draftBlank()
+            }
+          }
+          if (alive) {
+            setQuote(q)
+            setDraft(d)
+            setProblem(why)
+            setLoadState(q ? 'ready' : 'missing')
+          }
+        } catch (e) {
+          if (alive) {
+            showToast(e.message || 'Gagal memuat Quotation', { warn: true })
+            setLoadState('missing')
           }
         }
-        if (alive) {
-          setQuote(q)
-          setDraft(d)
-          setProblem(why)
-          setLoadState(q ? 'ready' : 'missing')
-        }
-      } catch (e) {
-        if (alive) {
-          showToast(e.message || 'Gagal memuat Quotation', { warn: true })
-          setLoadState('missing')
-        }
-      }
-    })()
+      })()
     return () => {
       alive = false
     }
@@ -339,16 +416,15 @@ export default function QuoteLineDetail() {
   const backToList = () => nav(`/quotes/${id}/lines`, { state: loc.state, replace: true })
 
   return (
-    <Screen noNav>
-      <div className="topbar">
+    <Screen noNav className="cd-page lts-page qd-page qld-page">
+      <div className="topbar cd-top qd-top">
         <button type="button" className="back" aria-label="Kembali" onClick={() => nav(-1)}>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M15 6l-6 6 6 6" />
           </svg>
         </button>
-        <div className="tt" style={{ minWidth: 0 }}>
+        <div className="tt" style={{ flex: 1, minWidth: 0 }}>
           <div>{line ? `Line ${index + 1}` : 'Line'}</div>
-          <div className="tt-sub">{line ? line.description || line.product?.description || '' : ''}</div>
         </div>
       </div>
 
@@ -357,23 +433,16 @@ export default function QuoteLineDetail() {
       ) : !line ? (
         <div className="tp-empty">{problem || 'Line tidak ditemukan.'}</div>
       ) : (
-        <>
-          {closed ? (
-            <div className="tp-empty" style={{ marginTop: 0 }}>
-              Quotation sudah ditutup ({quote.status}); Line tidak bisa diubah.
-            </div>
-          ) : null}
-          <LineForm
-            key={isNew ? `new-${sampleParam || productParam}` : line.id}
-            quote={quote}
-            line={line}
-            index={index}
-            isNew={isNew}
-            closed={closed}
-            onSaved={backToList}
-            showToast={showToast}
-          />
-        </>
+        <LineForm
+          key={isNew ? `new-${sampleParam || productParam}` : line.id}
+          quote={quote}
+          line={line}
+          index={index}
+          isNew={isNew}
+          closed={closed}
+          onSaved={backToList}
+          showToast={showToast}
+        />
       )}
     </Screen>
   )

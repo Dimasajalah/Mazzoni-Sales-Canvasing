@@ -47,7 +47,7 @@ export default function DelegatePicSheet({ customer, showToast, onClose, onDone 
     try {
       const updated = await delegatePic(customer.id, { to_user_id: pick.id })
       showToast(`PIC dipindahkan ke ${pick.name}`)
-      onDone?.(updated)
+      onDone?.({ ...updated, salesperson_name: pick.name })
       onClose?.()
     } catch (e) {
       showToast(e.message || 'Gagal memindahkan PIC', { error: true })
@@ -60,23 +60,26 @@ export default function DelegatePicSheet({ customer, showToast, onClose, onDone 
 
   return (
     <div>
-      <div className="dp-head">
+            <div className="dp-head">
         <div className="dp-title">Delegate PIC</div>
         <button type="button" className="dp-x" aria-label="Tutup" onClick={() => onClose?.()}>
-          ×
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 6L6 18M6 6l12 12" /></svg>
         </button>
       </div>
       <p className="dp-sub">
         Hand over PIC for <b>{customer.name}</b> to another sales rep.
       </p>
 
-      <input
-        className="dp-search"
-        type="search"
-        placeholder="Search name / code / area"
-        value={q}
-        onChange={(e) => setQ(e.target.value)}
-      />
+      <div className="dp-search-wrap">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#9C9487" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="7" /><path d="M21 21l-4-4" /></svg>
+        <input
+          className="dp-search"
+          type="search"
+          placeholder="Search name / code / area"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+        />
+      </div>
 
       <div className="dp-list">
         {loading ? (
@@ -100,7 +103,11 @@ export default function DelegatePicSheet({ customer, showToast, onClose, onDone 
                   {t.salesperson_code || '—'} · {t.territory || '—'}
                 </div>
               </span>
-              {pick?.id === t.id ? <span className="dp-tick">✓</span> : null}
+              {pick?.id === t.id ? (
+                <span className="dp-tick">
+                  <svg width="8" height="6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12l5 5L20 6" /></svg>
+                </span>
+              ) : null}
             </button>
           ))
         )}

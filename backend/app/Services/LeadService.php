@@ -9,16 +9,25 @@ use App\Models\LeadActivity;
 use App\Models\LeadFollowup;
 use App\Models\LeadTask;
 use App\Models\User;
+use App\Support\LeadCodeGenerator;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use App\Models\TaskSet;
+use App\Services\Epicor\EpicorQuoteService;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
+use Throwable;
+use App\Services\Epicor\EpicorQuoteHeaderService;
 
 class LeadService
 {
     public function __construct(
         private readonly AuditLogService $auditLogService,
         private readonly LeadTaskService $leadTaskService,
+        private readonly QuoteService $quoteService,
+        private readonly EpicorQuoteService $epicorQuotes,
     ) {}
 
     public function list(array $filters = [], int $perPage = 20): LengthAwarePaginator
@@ -63,8 +72,50 @@ class LeadService
             }
         }
 
+        // "Create Opportunity" dari Customer Detail (dokumen 34/35): lead baru dibentuk dari
+        // Customer yang sudah ada, bukan prospek baru dari nol. customer_code diturunkan dari
+        // Customer itu (bukan diisi user) supaya tidak bentrok dengan unique constraint, dan
+        // customer_id langsung diisi supaya ensureCustomer() tidak membuat Customer duplikat nanti.
+        $customerFields = [];
+        if (! empty($data['customer_id'])) {
+            $customer = Customer::find($data['customer_id']);
+            if ($customer) {
+                $customerFields = [
+                    'customer_id' => $customer->id,
+                    // Lead.customer_code TIDAK sama dengan Customer.customer_code (kode Epicor) --
+                    // ini nomor referensi internal Mazzoni sendiri (format MZ00001 dst), dibuat baru
+                    // tiap Lead didaftarkan, sama seperti form New Lead biasa.
+                    'customer_code' => $data['customer_code'] ?? LeadCodeGenerator::next(),
+                    'business_name' => $data['business_name'] ?? $customer->name,
+                    'address' => $data['address'] ?? $customer->address,
+                    'city' => $data['city'] ?? $customer->city,
+                    'phone' => $data['phone'] ?? $customer->phone,
+                    'email' => $data['email'] ?? $customer->email,
+                    'npwp' => $data['npwp'] ?? $customer->npwp,
+                ];
+            }
+        }
+
+        // B05 Create Opportunity: Quote dibuat di Epicor lebih dulu (stage Lead); nomornya dari Epicor.
+        // Task Set tanpa padanan di Epicor (mis. B2C) dan customer lokal non-Epicor dikerjakan lokal.
+        // Epicor kadang lambat; beri waktu lebih panjang dari batas default PHP 30 detik.
+        set_time_limit(240);
+        $epicorQuoteNum = null;
+        if ($customerFields !== [] && ! empty($data['task_set_id']) && filled($customer->epicor_customer_num)) {
+            $epicorTaskSet = $this->epicorQuotes->epicorTaskSetFor(TaskSet::whereKey($data['task_set_id'])->value('code'));
+            if ($epicorTaskSet !== null) {
+                try {
+                    $epicorQuoteNum = $this->epicorQuotes->createLeadQuote($customer->customer_code, $epicorTaskSet)['quote_num'];
+                } catch (Throwable $e) {
+                    Log::error('Create Opportunity: gagal membuat Quote di Epicor', ['customer' => $customer->customer_code, 'error' => $e->getMessage()]);
+                    throw ValidationException::withMessages(['epicor' => ['Gagal membuat Quote di Epicor. Coba lagi, atau hubungi admin.']]);
+                }
+            }
+        }
+
         $lead = Lead::create([
             ...$data,
+            ...$customerFields,
             'salesperson_id' => $data['salesperson_id'] ?? $user->id,
             'status_customer' => $data['status_customer'] ?? Lead::STATUS_PROSPEK,
             'register_date' => $data['register_date'] ?? now()->toDateString(),
@@ -79,6 +130,26 @@ class LeadService
             'notes' => 'Lead registered',
             'to_stage' => $lead->stage,
         ]);
+
+        // Quote lokal membawa nomor Epicor; ensureDraftForLead nanti memakai Quote ini, bukan membuat baru.
+        if ($epicorQuoteNum !== null) {
+            $epicorQuote = $this->quoteService->create([
+                'lead_id' => $lead->id,
+                'customer_id' => $lead->customer_id,
+                'epicor_quote_num' => $epicorQuoteNum,
+                'sync_status' => 'SYNCED',
+            ], [], $user);
+            // FDD 4.5 B11 / 4.6 B01: Primary Salesperson default = SalesRep Epicor yang namanya sama dengan user yang login.
+            try {
+                $repCode = app(\App\Services\Epicor\EpicorSalesRepService::class)->codeForName($user->name);
+                if ($repCode !== null) {
+                    app(EpicorQuoteHeaderService::class)->push($epicorQuote, ['primary_rep_code' => $repCode]);
+                }
+            } catch (Throwable $e) {
+                Log::warning('Create Opportunity: gagal mengisi Primary Salesperson', ['quote' => $epicorQuoteNum, 'error' => $e->getMessage()]);
+            }
+            app(EpicorQuoteHeaderService::class)->pull($epicorQuote);
+        }
 
         // Task Set otomatis ter-generate saat lead dibuat (FDD 4.1 / 4.3)
         $this->leadTaskService->spawnFirstTask($lead, $user);

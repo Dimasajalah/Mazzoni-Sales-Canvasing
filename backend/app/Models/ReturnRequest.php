@@ -9,8 +9,17 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class ReturnRequest extends Model
 {
     protected $fillable = [
-        'return_number', 'customer_id', 'salesperson_id', 'so_reference', 'reason',
-        'condition_notes', 'status', 'rma_number', 'epicor_rma_num', 'client_uuid',
+        'return_number',
+        'customer_id',
+        'salesperson_id',
+        'so_reference',
+        'reason',
+        'condition_notes',
+        'status',
+        'rma_number',
+        'epicor_rma_num',
+        'client_uuid',
+        'visit_id',
     ];
 
     public function customer(): BelongsTo
@@ -36,5 +45,10 @@ class ReturnRequest extends Model
     public function statusHistories(): HasMany
     {
         return $this->hasMany(ReturnStatusHistory::class);
+    }
+
+    public function trackerEvents(): HasMany
+    {
+        return $this->hasMany(ReturnTrackerEvent::class)->orderBy('sort');
     }
 }

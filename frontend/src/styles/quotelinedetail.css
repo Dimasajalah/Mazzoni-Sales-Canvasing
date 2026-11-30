@@ -1,0 +1,20 @@
+/* frontend/src/styles/quotelinedetail.css — Figma 09c Line Detail */
+.qld-page .qd-top .tt > div:first-child{ font-size:16px; }
+.qld-sec{ margin:0 0 9px 4px; font-size:14px; font-weight:700; color:#16222B; }
+.qld-f{ margin:0 0 14px; }
+.qld-f:last-child{ margin-bottom:0; }
+.qd-page.qld-page .qd-box{ font-weight:400 !important; }
+.qd-page.qld-page .qd-box.sm{ font-size:11px; font-weight:700 !important; color:#6B7280; }
+.qld-disc{ display:grid; grid-template-columns:repeat(4,1fr); gap:7px; }
+.qld-disc .qd-box{ height:35px; padding:0 8px; }
+.qld-savebar{ flex:none; padding:13px 15px; background:#fff; border-top:1px solid #E9E2D3; }
+.qld-save{ display:block; width:100%; height:43px; border:0; border-radius:10px; background:#1F8A4C; font-family:inherit; font-size:14px; font-weight:700; color:#fff; cursor:pointer; }
+.qld-save:disabled{ background:#9CA3AF; cursor:default; }
+.qd-page.qld-page .qd-box span{ font-weight:400 !important; }
+.qd-page.qld-page select.qd-box,
+.qd-page.qld-page select.qd-box option{ font-weight:400 !important; }
+.qld-money{ justify-content:flex-start; gap:6px; }
+.qld-money input{ flex:1; min-width:0; padding:0; border:0; outline:0; background:transparent; font:inherit; color:inherit; }
+.qld-ct{ margin:0 0 14px; font-size:14px; font-weight:700; color:#16222B; }
+.qd-page.qld-page input.qd-box{ font-weight:400 !important; }
+.qld-save:not(:disabled){ background:#1F8A4C; }

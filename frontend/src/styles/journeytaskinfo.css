@@ -1,0 +1,107 @@
+/* ===== frontend/src/styles/journeytaskinfo.css  Task Journey (Figma hal. 35) ===== */
+.jti-dates{ display:flex; gap:10px; margin-bottom:18px; }
+.jti-dates > div{ flex:1; }
+.jti-dates small{ display:block; margin-bottom:6px; font-size:10.5px; font-weight:700; color:#9C9487; }
+.jti-dates b{ display:block; box-sizing:border-box; height:31px; padding:0 11px; line-height:29px; border-radius:10px;
+  border:1px solid #E5E7EB; background:#F9FAFB; font-size:10.5px; font-weight:700; color:#6B7280; }
+
+.jti-pipe{ display:grid; grid-template-columns:repeat(7,1fr); gap:3px; margin-bottom:8px; padding:0 14px; }
+.jti-pipe i{ display:block; height:6px; border-radius:3px; }
+.jti-pipe-l{ display:grid; grid-template-columns:repeat(7,1fr); gap:3px; margin-bottom:11px; padding:0 14px; }
+.jti-pipe-l span{ display:block; width:100%; font-size:8px; font-weight:700; text-align:center; line-height:1.3; box-sizing:border-box; }
+
+/* Kartu Task: 5 baris x 42px, tanpa garis pemisah (Figma hal. 35) */
+.jti-card{ margin-bottom:10px; padding:13px 12px 0; background:#fff; border:1px solid #E9E2D3; border-radius:14px; }
+.jti-title{ margin:0; font-size:15px; font-weight:700; line-height:18px; color:#16222B; }
+.jti-rows{ display:flex; flex-direction:column; }
+.jti-rows > div{ display:flex; justify-content:space-between; align-items:center; gap:12px; height:42px; padding:0; }
+.jti-rows small{ font-size:14px; color:#000; }
+.jti-rows b{ font-size:14px; font-weight:400; color:#000; text-align:right; }
+
+/* Halaman Task Journey memakai kartu .jti-card di atas, bukan TaskCard bawaan (gaya chip). */
+.lts-page .tk-card{ display:none; }
+.lts-page .tc-foot{ display:none; }
+
+/* Kartu Task Completion */
+.lts-page .tc{ margin-bottom:14px; padding:14px 15px; background:#fff; border:1px solid #E9E2D3; border-radius:14px; }
+.lts-page .tc-h{ margin-bottom:11px; font-size:14px; font-weight:700; color:#16222B; }
+.lts-page .tc-complete{ display:flex; align-items:center; gap:10px; height:43px; margin-bottom:11px; padding:0 13px; background:#F9FAFB; border:1px solid #E5E7EB; border-radius:12px; font-size:15px; color:#000; }
+.lts-page .tc label:not(.tc-complete){ display:block; margin-bottom:6px; font-size:10.5px; font-weight:700; color:#9C9487; }
+.lts-page .tc select, .lts-page .tc input[readonly]{ box-sizing:border-box; width:100%; height:37px; padding:0 12px; background:#fff; border:1px solid #E5E7EB; border-radius:10px; font-size:12.5px; font-weight:700; color:#16222B; }
+.lts-page .tc textarea{ box-sizing:border-box; width:100%; min-height:67px; padding:10px 11px; background:#fff; border:1px solid #E5E7EB; border-radius:10px; font-size:12.5px; font-weight:400; color:#16222B; }
+.lts-page .tc-grid{ gap:10px; }
+
+/* Varian Figma: checkbox kotak, dropdown dengan chevron, teks "Select" abu-abu */
+.lts-page .tc-fig .tc-complete input{ appearance:none; -webkit-appearance:none; width:21px; height:21px; margin:0; flex:none; background:#fff; border:1px solid #D1D5DB; border-radius:6px; }
+.lts-page .tc-fig .tc-complete input:checked{ background:#1F8A4C url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'><path d='M20 6L9 17l-5-5'/></svg>") center/14px no-repeat; border-color:#1F8A4C; }
+.lts-page .tc-fig select{ appearance:none; -webkit-appearance:none; padding-right:32px; background:#fff url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='13' height='13' viewBox='0 0 24 24' fill='none' stroke='%236B7280' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M6 9l6 6 6-6'/></svg>") no-repeat right 12px center; }
+.lts-page .tc-fig select.ph, .lts-page .tc-fig input[readonly]{ color:#9C9487; }
+
+/* Catatan Contact Person dan tombol Create Order di dalam kartu */
+.lts-create-order{ position:relative; display:flex; align-items:center; justify-content:center; gap:6px; width:100%; height:40px; margin-top:21px; border:0; border-radius:10px; background:#1F8A4C; color:#fff; font-size:13px; font-weight:700; }
+.lts-co-box{ position:absolute; left:19px; top:50%; width:24px; height:24px; margin-top:-12px; box-sizing:border-box; border:2px solid #fff; border-radius:8px; }
+.lts-create-order:disabled{ background:#D6CFC0; }
+
+/* Bar Save (Figma hal. 35): putih, penuh lebar layar, menempel di bawah, tombol 14px dari tepi */
+.lts-foot{ flex:none; }
+.lts-savebar{ padding:14px 18px 15px; background:#fff; border-top:1px solid #E9E2D3; }
+.lts-savebar .btn{ display:block; width:100%; height:43px; margin:0; border-radius:12px; font-size:14px; font-weight:700; box-shadow:none; }
+.lts-savebar .btn:disabled{ background:#9CA3AF; color:#fff; opacity:1; }
+
+/* Tombol back tanpa kotak abu-abu (Figma: hanya chevron) */
+.lts-page .topbar .back{ background:transparent; border:0; box-shadow:none; padding:0; color:#16222B; }
+
+/* "Complete" tidak tebal (Figma: berat 400) */
+.lts-page .tc .tc-complete, .lts-page .tc .tc-complete span{ font-weight:400; }
+
+/* Judul isian tidak huruf kapital semua: "Conclusion", bukan "CONCLUSION" */
+.lts-page .tc label:not(.tc-complete), .lts-page .tc label:not(.tc-complete) *{ text-transform:none; letter-spacing:0; }
+
+/* Kondisi Complete dicentang (Figma hal. 38) */
+.lts-page .tc-fig .tc-complete.on{ height:41px; background:#EAF3E6; border-color:#BFE3CC; font-size:16px; }
+.lts-page .tc-fig .tc-complete input:checked{ width:19px; height:19px; }
+.lts-page .tc-fig select:disabled{ opacity:1; background-color:#fff; -webkit-text-fill-color:currentColor; }
+.lts-page .tc-fig select.done{ color:#1F8A4C; }
+.lts-page .tc-fig.lts-line select, .lts-page .tc-fig.lts-line select.ph{ color:#16222B; font-weight:400; }
+.lts-page .tc-fig input[readonly].fv{ color:#1A1F2B; }
+
+/* Popup "Task Berhasil Diselesaikan" (Figma hal. 39) */
+.lts-page{ position:relative; }
+.lts-overlay{ position:absolute; left:0; right:0; bottom:0; top:57px; z-index:50; display:flex; align-items:center; justify-content:center; background:rgba(22,34,43,.55); }
+.lts-done{ width:320px; max-width:calc(100% - 40px); box-sizing:border-box; padding:20px 15px 19px; background:#fff; border-radius:20px; text-align:center; }
+.lts-done-ic{ display:grid; place-items:center; width:76px; height:76px; margin:0 auto 14px; border-radius:50%; background:#EAF3E6; }
+.lts-done-ic span{ display:grid; place-items:center; width:54px; height:54px; border-radius:50%; background:#1F8A4C; }
+.lts-done-t{ margin-bottom:8px; font-size:17px; font-weight:700; color:#16222B; }
+.lts-done-s{ font-size:12px; line-height:18px; color:#6B5E4C; }
+.lts-done-next{ position:relative; display:flex; align-items:flex-start; gap:12px; margin-top:14px; padding:10px 10px 9px 14px; text-align:left; background:#F9FAFB; border:1px solid #E5E7EB; border-radius:12px; }
+.lts-done-next > svg{ flex:none; margin-top:2px; }
+.lts-done-next b{ display:block; font-weight:700; color:#1A1F2B; }
+.lts-done-next b.h{ font-size:16px; }
+.lts-done-next b.n{ margin-top:4px; font-size:13px; }
+.lts-done-next small{ display:block; margin-top:2px; font-size:9.5px; color:#9C9487; }
+.lts-done-badge{ position:absolute; right:10px; bottom:9px; padding:3px 8px; border-radius:6px; background:#EEF2FF; color:#1E4FD6; font-size:9px; font-weight:700; }
+
+/* Tombol "+ Add Line" task Pemberian Sample (Figma 48): 332 x 43, jarak 16px dari kartu Task dan 17px ke Task Completion */
+.lts-add-line{ display:block; width:100%; height:43px; margin:6px 0 17px; border:0; border-radius:12px; background:#1A1F2B; color:#fff; font-size:14px; font-weight:700; }
+
+/* Scroll bar halaman task (Figma 48): bawaan browser disembunyikan, jalur 4px #E9E2D3 dan thumb 4 x 202,12 px #C9A17A digambar sendiri */
+.lts-page{ position:relative; }
+.lts-page .cd-scroll{ scrollbar-width:none; }
+.lts-page .cd-scroll::-webkit-scrollbar{ display:none; width:0; height:0; }
+.lts-track{ position:absolute; right:5px; width:4px; background:#E9E2D3; z-index:6; pointer-events:none; display:none; }
+.lts-thumb{ display:block; position:absolute; left:0; width:4px; background:#C9A17A; }
+
+/* Halaman Create Line task Pemberian Sample (Figma 49): kolom isian teks senada dengan dropdown */
+.lts-page .lts-line input:not([type='checkbox']){ box-sizing:border-box; width:100%; height:37px; padding:0 12px; background:#fff; border:1px solid #E5E7EB; border-radius:10px; font-size:12.5px; font-weight:400; color:#1A1F2B; }
+.lts-page .lts-line input::placeholder{ color:#9C9487; }
+
+/* Kartu Quotation di task Create Quotation (Figma 35): kotak 332 px, baris 310 x 46 px */
+.jq-card{ margin:0 0 12px; padding:13px 11px 8px; background:#F5F8FF; border:1px solid #BFD3F7; border-radius:12px; }
+.jq-title{ display:flex; align-items:center; gap:6px; margin:0 0 12px 4px; font-size:12px; font-weight:700; color:#1E4FD6; }
+.jq-row{ display:flex; align-items:center; gap:11px; width:100%; box-sizing:border-box; padding:6px 7px; background:#fff; border:1px solid #BFD3F7; border-radius:10px; text-align:left; cursor:pointer; }
+.jq-ico{ flex:none; display:grid; place-items:center; width:34px; height:34px; border-radius:9px; background:#EEF2FF; }
+.jq-main{ flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
+.jq-no{ display:flex; align-items:center; gap:10px; font-size:13.33px; font-weight:400; color:#1A1F2B; }
+.jq-chip{ height:17px; line-height:17px; padding:0 8px; border-radius:6px; font-size:9px; font-weight:700; }
+.jq-sub{ font-size:9.5px; color:#9C9487; }
+.jq-empty{ justify-content:center; height:46px; font-size:12.5px; font-weight:700; color:#1E4FD6; }
