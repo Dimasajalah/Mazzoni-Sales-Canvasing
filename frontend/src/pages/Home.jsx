@@ -113,13 +113,6 @@ export default function Home() {
   const allItems = [
     { icon: 'plus', label: 'New Lead', to: '/leads/new' },
     { icon: 'pin', label: 'Canvassing', to: '/canvassing', badge: badges.leads || badges.canvassing, badgeClass: 'blue' },
-    {
-      icon: 'check',
-      label: 'Activities',
-      to: '/activities',
-      badge: activities.late > 0 ? activities.late : activities.total || undefined,
-      badgeClass: activities.late > 0 ? '' : 'blue',
-    },
     { icon: 'doc', label: 'Quotation', to: '/quotes' },
     { icon: 'cart', label: 'Sales Order', to: '/orders' },
     { icon: 'truck', label: 'Order Tracker', to: '/track', badge: badges.orders, badgeClass: 'blue' },

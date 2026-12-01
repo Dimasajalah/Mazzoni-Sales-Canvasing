@@ -13,9 +13,7 @@ use App\Models\SalesOrder;
 
 class CustomerController extends Controller
 {
-    public function __construct(private readonly CustomerService $customerService)
-    {
-    }
+    public function __construct(private readonly CustomerService $customerService) {}
 
     public function index(Request $request): JsonResponse
     {
@@ -34,19 +32,19 @@ class CustomerController extends Controller
         $isSales = $user->role === 'sales';
 
         $quotesByCustomer = Quote::whereNotNull('customer_id')
-            ->when($isSales, fn ($q) => $q->where('salesperson_id', $user->id))
+            ->when($isSales, fn($q) => $q->where('salesperson_id', $user->id))
             ->selectRaw('customer_id, MAX(entry_date) as last_date')
             ->groupBy('customer_id')
             ->pluck('last_date', 'customer_id');
 
         $quotesByLead = Quote::whereNotNull('lead_id')
-            ->when($isSales, fn ($q) => $q->where('salesperson_id', $user->id))
+            ->when($isSales, fn($q) => $q->where('salesperson_id', $user->id))
             ->selectRaw('lead_id, MAX(entry_date) as last_date')
             ->groupBy('lead_id')
             ->pluck('last_date', 'lead_id');
 
         $ordersByCustomer = SalesOrder::whereNotNull('customer_id')
-            ->when($isSales, fn ($q) => $q->where('salesperson_id', $user->id))
+            ->when($isSales, fn($q) => $q->where('salesperson_id', $user->id))
             ->selectRaw('customer_id, MAX(order_date) as last_date')
             ->groupBy('customer_id')
             ->pluck('last_date', 'customer_id');
@@ -117,13 +115,22 @@ class CustomerController extends Controller
         }
 
         return ApiResponse::success(
-            User::query()
+            $this->workForceOnly(User::query())
                 ->where('active', true)
                 ->where('role', 'sales')
                 ->where('id', '!=', (int) $customer->salesperson_id)
                 ->orderBy('name')
                 ->get(['id', 'name', 'salesperson_code', 'territory'])
         );
+        }
+
+    /** Hanya sales yang punya Work Force ID (employee_id atau salesperson_code, sama dengan baris "Work Force ID" di Profil). */
+    private function workForceOnly($query)
+    {
+        return $query->where(function ($q) {
+            $q->where(fn ($w) => $w->whereNotNull('employee_id')->where('employee_id', '!=', ''))
+                ->orWhere(fn ($w) => $w->whereNotNull('salesperson_code')->where('salesperson_code', '!=', ''));
+        });
     }
 
     /** Menyerahkan PIC customer ke sales lain. Hanya PIC saat ini, supervisor, atau admin. */
@@ -142,7 +149,7 @@ class CustomerController extends Controller
 
         $data = $request->validate(['to_user_id' => ['required', 'integer', 'exists:users,id']]);
 
-        $target = User::query()->where('id', $data['to_user_id'])->where('active', true)->where('role', 'sales')->first();
+        $target = $this->workForceOnly(User::query())->where('id', $data['to_user_id'])->where('active', true)->where('role', 'sales')->first();
         if (! $target) {
             return ApiResponse::error('Sales tujuan tidak valid', null, 422);
         }
@@ -164,7 +171,7 @@ class CustomerController extends Controller
         }
 
         $data = $request->validate([
-            'customer_code' => ['sometimes', 'string', 'max:50', 'unique:customers,customer_code,'.$customer->id],
+            'customer_code' => ['sometimes', 'string', 'max:50', 'unique:customers,customer_code,' . $customer->id],
             'name' => ['sometimes', 'string', 'max:255'],
             'customer_group' => ['nullable', 'string'],
             'grade' => ['nullable', 'string'],

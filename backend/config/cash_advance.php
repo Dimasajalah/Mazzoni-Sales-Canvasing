@@ -62,4 +62,13 @@ return [
         'category' => env('CASH_ADVANCE_CATEGORY_BAQ', 'BMT_PettyCash_Category'),
         'docs' => env('CASH_ADVANCE_DOCS_BAQ', 'BMT_PettyCash_Docs'),
     ],
+    // Pembayaran AR (ArPaymentForm) dikirim ke Epicor sebagai Cash Receipt lewat Petty Cash desk sales (Operation Type "Receipt Cust").
+    'ar_receipt' => [
+        'enabled' => filter_var(env('AR_RECEIPT_EPICOR_SYNC', false), FILTER_VALIDATE_BOOLEAN),
+        'operation_type' => env('AR_RECEIPT_OPERATION_TYPE', 'Receipt Cust'),
+        // false = pakai akun servis .env untuk semua langkah (hak akses Cash Receipt sales belum tentu ada)
+        'use_sales_credentials' => filter_var(env('AR_RECEIPT_USE_SALES_CREDENTIALS', false), FILTER_VALIDATE_BOOLEAN),
+        // Kolom di tabel customers yang menyimpan Customer ID Epicor (urut prioritas; yang tidak ada dilewati)
+        'customer_id_columns' => ['epicor_cust_id', 'epicor_customer_id', 'cust_id', 'customer_code', 'code'],
+    ],
 ];

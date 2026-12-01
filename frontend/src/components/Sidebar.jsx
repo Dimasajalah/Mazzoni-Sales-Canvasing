@@ -13,7 +13,6 @@ function buildGroups({ badges, canOrder }) {
                 { to: '/home', label: 'Home', icon: 'home', bg: '#1E4FD6' },
                 { to: '/canvassing', label: 'Canvassing', icon: 'pin', bg: '#D1283F', badge: badges.canvassing },
                 { to: '/journey', label: 'Journey', icon: 'layers', bg: '#16303F' },
-                { to: '/activities', label: 'Activities', icon: 'check', bg: '#1F8A4C', badge: badges.activities },
             ],
         },
         {

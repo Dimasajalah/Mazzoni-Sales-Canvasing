@@ -679,7 +679,7 @@ a { color: inherit; text-decoration: none; }
 .home-topbar{ display:flex; align-items:center; gap:10px; margin:calc(-1 * var(--top)) -18px 0; padding:calc(var(--top) + 10px) 16px 8px 42px; background:#FFFFFF;   border-bottom:1px solid rgba(0,0,0,.18); box-shadow:0 2px 2px rgba(0,0,0,.08);
   position:sticky; top:calc(var(--top) * -1); z-index:20; }
 .home-topbar .dots{ position:absolute; left:0; top:var(--top); width:42px; height:35px; border-radius:0; }
-.home-appbar{ padding-top:6px; }
+.home-appbar{ margin-top:0; padding-top:6px; }
 .screen.home-screen{ background:#FFFFFF; }
 
 .ar-row{ display:flex; align-items:flex-start; gap:10px; padding:9px 12px; cursor:pointer; }

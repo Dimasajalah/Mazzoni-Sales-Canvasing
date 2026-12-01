@@ -36,6 +36,8 @@ class PaymentService
             ]);
         }
 
+        \App\Jobs\SyncPaymentToEpicor::queue($payment);
+
         return $payment;
     }
 }

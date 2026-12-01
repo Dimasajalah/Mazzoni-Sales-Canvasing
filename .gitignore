@@ -87,3 +87,15 @@ frontend/project_structure.txt
 
 
 backend/storage/demo_canvassing.php
+
+# Hasil uji / debug Epicor cash receipt (berisi data asli)
+backend/cashrec-*.json
+backend/pcashdoc-*.json
+backend/hasil-*.json
+backend/cek-*.php
+backend/dryrun-*.php
+backend/simpan-*.php
+backend/uji-*.php
+backend/project_structure.txt
+/hasil-*.txt
+/nama-file-receipt.txt
