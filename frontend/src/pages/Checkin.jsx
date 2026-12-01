@@ -10,6 +10,13 @@ import { haversineMeters, initials, listOf } from '../lib/format'
 
 const RADIUS = 150
 
+const gpsMessage = (e) =>
+  e?.code === 1
+    ? 'Izin lokasi ditolak. Aktifkan izin lokasi untuk aplikasi ini.'
+    : e?.code === 3
+      ? 'GPS terlalu lama merespons. Coba lagi di tempat terbuka.'
+      : 'Lokasi tidak bisa diambil. Pastikan GPS aktif.'
+
 export default function Checkin() {
   const loc = useLocation()
   const nav = useNavigate()
@@ -137,159 +144,161 @@ export default function Checkin() {
 
   return (
     <>
-    <Screen noNav>
-      <TopBar title="Sales Visit" />
+      <Screen noNav>
+        <TopBar title="Sales Visit" />
 
-      {!fixedTarget && (
-        <div className="field">
-          <label>Customer</label>
-          <select value={customerId} onChange={(e) => setCustomerId(e.target.value)}>
-            {customers.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-        </div>
-      )}
-
-      <div className="ck-cust-card">
-        <span className="ck-cust-av">{initials(targetName || '?')}</span>
-        <div className="ck-cust-body">
-          <div className="ck-cust-name">{targetName || 'Memuat…'}</div>
-          <div className="ck-cust-addr">{targetAddress || '—'}</div>
-        </div>
-      </div>
-
-      <div className="ck-status-card">
-        <div className="ck-status-head">
-          <span>Status Lokasi</span>
-          {coords && (
-            <span className="ck-gps-badge">
-              GPS aktif · akurasi ±{coords.accuracy ? Math.round(coords.accuracy) : '—'} m
-            </span>
-          )}
-        </div>
-        <div className="ck-map">
-          <CheckinMap
-            userCoords={coords}
-            customerCoords={target?.latitude ? { lat: Number(target.latitude), lng: Number(target.longitude) } : null}
-            radius={RADIUS}
-            height={190}
-          />
-          {!coords && <div className="ck-wait">{gpsLoading ? 'Mencari GPS…' : 'Menunggu GPS…'}</div>}
-        </div>
-        {coords && (
-          <div className="ck-coord-text">
-            {coords.lat.toFixed(4)}, {coords.lng.toFixed(4)}{targetAddress ? ` · ${targetAddress}` : ''}
+        {!fixedTarget && (
+          <div className="field">
+            <label>Customer</label>
+            <select value={customerId} onChange={(e) => setCustomerId(e.target.value)}>
+              {customers.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
           </div>
         )}
-        <button type="button" className="ck-relocate" onClick={() => refresh().catch(() => { })}>
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M3 12a9 9 0 0115-6.7M21 12a9 9 0 01-15 6.7" /><path d="M18 3v4h-4M6 21v-4h4" />
-          </svg>
-          Ambil Ulang Lokasi
-        </button>
-      </div>
 
-      <div className="ck-dist-card">
-        <div className="ck-dist-head">
-          <span>Jarak ke lokasi customer terdaftar</span>
-          {dist != null && (
-            <span className={`ck-dist-badge${far ? ' bad' : ''}`}>{far ? 'Di luar radius' : 'Dalam radius'}</span>
+        <div className="ck-cust-card">
+          <span className="ck-cust-av">{initials(targetName || '?')}</span>
+          <div className="ck-cust-body">
+            <div className="ck-cust-name">{targetName || 'Memuat…'}</div>
+            <div className="ck-cust-addr">{targetAddress || '—'}</div>
+          </div>
+        </div>
+
+        <div className="ck-status-card">
+          <div className="ck-status-head">
+            <span>Status Lokasi</span>
+            {coords && (
+              <span className="ck-gps-badge">
+                GPS aktif · akurasi ±{coords.accuracy ? Math.round(coords.accuracy) : '—'} m
+              </span>
+            )}
+          </div>
+          <div className="ck-map">
+            <CheckinMap
+              userCoords={coords}
+              customerCoords={target?.latitude ? { lat: Number(target.latitude), lng: Number(target.longitude) } : null}
+              radius={RADIUS}
+              height={190}
+            />
+            {!coords && <div className="ck-wait">{gpsLoading ? 'Mencari GPS…' : 'Menunggu GPS…'}</div>}
+          </div>
+          {coords && (
+            <div className="ck-coord-text">
+              {coords.lat.toFixed(4)}, {coords.lng.toFixed(4)}{targetAddress ? ` · ${targetAddress}` : ''}
+            </div>
           )}
+          <button type="button" className="ck-relocate" onClick={() => refresh().catch((e) => showToast(gpsMessage(e), { warn: true }))}>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M3 12a9 9 0 0115-6.7M21 12a9 9 0 01-15 6.7" /><path d="M18 3v4h-4M6 21v-4h4" />
+            </svg>
+            Ambil Ulang Lokasi
+          </button>
         </div>
-        <div className="ck-dist-value">{dist != null ? `${Math.round(dist)} m` : '—'}</div>
-        <div className="ck-dist-bar">
-          <span style={{ width: `${radiusFill}%`, background: far ? 'var(--primary)' : 'var(--green)' }} />
-        </div>
-        <div className="ck-dist-note">
-          Check-in hanya valid bila ≤ {RADIUS} m dari koordinat customer terdaftar.
-        </div>
-      </div>
 
-      <div className="ck-card">
-        <div className="ck-card-t">Foto Toko *</div>
-        <button type="button" className={`ck-cam${photoUrl ? ' has' : ''}`} onClick={() => camRef.current?.click()}>
-          {photoUrl ? (
-            <img src={photoUrl} alt="Foto toko" />
+        <div className="ck-dist-card">
+          <div className="ck-dist-head">
+            <span>Jarak ke lokasi customer terdaftar</span>
+            {dist != null && (
+              <span className={`ck-dist-badge${far ? ' bad' : ''}`}>{far ? 'Di luar radius' : 'Dalam radius'}</span>
+            )}
+          </div>
+          <div className="ck-dist-value">{dist != null ? `${Math.round(dist)} m` : '—'}</div>
+          <div className="ck-dist-bar">
+            <span style={{ width: `${radiusFill}%`, background: far ? 'var(--primary)' : 'var(--green)' }} />
+          </div>
+          <div className="ck-dist-note">
+            {target && !target.latitude
+              ? 'Lokasi toko belum terdaftar. Check-in pertama akan menyimpan lokasimu sekarang sebagai lokasi toko.'
+              : `Check-in hanya valid bila ≤ ${RADIUS} m dari koordinat customer terdaftar.`}
+          </div>
+        </div>
+
+        <div className="ck-card">
+          <div className="ck-card-t">Foto Toko *</div>
+          <button type="button" className={`ck-cam${photoUrl ? ' has' : ''}`} onClick={() => camRef.current?.click()}>
+            {photoUrl ? (
+              <img src={photoUrl} alt="Foto toko" />
+            ) : (
+              <>
+                <b>Foto depan toko belum diambil</b>
+                <small>Wajib diisi untuk check-in — tampak depan toko atau signage</small>
+              </>
+            )}
+          </button>
+          <div className="ck-photo-actions">
+            <button type="button" className="ck-photo-btn primary" onClick={() => camRef.current?.click()}>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M4 7h3l2-3h6l2 3h3a1 1 0 011 1v11a1 1 0 01-1 1H4a1 1 0 01-1-1V8a1 1 0 011-1z" /><circle cx="12" cy="13" r="3.5" />
+              </svg>
+              {photoUrl ? 'Ambil Ulang' : 'Buka Kamera'}
+            </button>
+            <button type="button" className="ck-photo-btn" onClick={() => galleryRef.current?.click()}>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M12 16V4M7 9l5-5 5 5" /><path d="M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3" />
+              </svg>
+              Unggah dari Perangkat
+            </button>
+          </div>
+          <input
+            ref={camRef}
+            type="file"
+            accept="image/*"
+            capture="environment"
+            hidden
+            onChange={(e) => {
+              const f = e.target.files?.[0]
+              if (f) setPhoto(f)
+              e.target.value = ''
+            }}
+          />
+          <input
+            ref={galleryRef}
+            type="file"
+            accept="image/*"
+            hidden
+            onChange={(e) => {
+              const f = e.target.files?.[0]
+              if (f) setPhoto(f)
+              e.target.value = ''
+            }}
+          />
+        </div>
+
+        <button type="button" className="btn ok ck-submit" disabled={busy || !ready} onClick={doCheckin}>
+          {busy ? (
+            'Check-in…'
           ) : (
             <>
-              <b>Foto depan toko belum diambil</b>
-              <small>Wajib diisi untuk check-in — tampak depan toko atau signage</small>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M8.5 12.5l2.5 2.5 4.5-5" />
+              </svg>
+              Check-in Sekarang
             </>
           )}
         </button>
-        <div className="ck-photo-actions">
-          <button type="button" className="ck-photo-btn primary" onClick={() => camRef.current?.click()}>
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M4 7h3l2-3h6l2 3h3a1 1 0 011 1v11a1 1 0 01-1 1H4a1 1 0 01-1-1V8a1 1 0 011-1z" /><circle cx="12" cy="13" r="3.5" />
-            </svg>
-            {photoUrl ? 'Ambil Ulang' : 'Buka Kamera'}
-          </button>
-          <button type="button" className="ck-photo-btn" onClick={() => galleryRef.current?.click()}>
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M12 16V4M7 9l5-5 5 5" /><path d="M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3" />
-            </svg>
-            Unggah dari Perangkat
-          </button>
-        </div>
-        <input
-          ref={camRef}
-          type="file"
-          accept="image/*"
-          capture="environment"
-          hidden
-          onChange={(e) => {
-            const f = e.target.files?.[0]
-            if (f) setPhoto(f)
-            e.target.value = ''
-          }}
-        />
-        <input
-          ref={galleryRef}
-          type="file"
-          accept="image/*"
-          hidden
-          onChange={(e) => {
-            const f = e.target.files?.[0]
-            if (f) setPhoto(f)
-            e.target.value = ''
-          }}
-        />
-      </div>
-
-      <button type="button" className="btn ok ck-submit" disabled={busy || !ready} onClick={doCheckin}>
-        {busy ? (
-          'Check-in…'
-        ) : (
-          <>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-              <circle cx="12" cy="12" r="9" />
-              <path d="M8.5 12.5l2.5 2.5 4.5-5" />
-            </svg>
-            Check-in Sekarang
-          </>
-        )}
-      </button>
 
       </Screen>
-    {successInfo && (
-      <div className="ck-success-bg">
-        <div className="ck-success-card">
-          <span className="ck-success-ic">
-            <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M20 6L9 17l-5-5" />
-            </svg>
-          </span>
-          <div className="ck-success-t">Check-in Berhasil</div>
-          <div className="ck-success-s">{successInfo.name}</div>
-          {successInfo.distance != null && (
-            <div className="ck-success-s">{Math.round(successInfo.distance)} m dari lokasi terdaftar</div>
-          )}
+      {successInfo && (
+        <div className="ck-success-bg">
+          <div className="ck-success-card">
+            <span className="ck-success-ic">
+              <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M20 6L9 17l-5-5" />
+              </svg>
+            </span>
+            <div className="ck-success-t">Check-in Berhasil</div>
+            <div className="ck-success-s">{successInfo.name}</div>
+            {successInfo.distance != null && (
+              <div className="ck-success-s">{Math.round(successInfo.distance)} m dari lokasi terdaftar</div>
+            )}
+          </div>
         </div>
-      </div>
-    )}
+      )}
     </>
   )
 }

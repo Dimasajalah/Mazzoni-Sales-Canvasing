@@ -77,10 +77,13 @@ class VisitService
     {
         $field = $column === 'lead_id' ? 'lead_id' : 'customer_id';
 
-        if ($target->latitude === null || $target->longitude === null) {
-            throw ValidationException::withMessages([
-                $field => ['Lokasi belum terdaftar — koordinat belum diisi.'],
-            ]);
+        // Keputusan tim functional (opsi A): target yang koordinatnya belum terisi memakai GPS
+        // check-in pertama sebagai lokasi terdaftarnya (jarak 0 m). Disimpan setelah semua
+        // validasi lolos, supaya check-in yang ditolak tidak meninggalkan koordinat.
+        $firstCheckin = $target->latitude === null || $target->longitude === null;
+        if ($firstCheckin) {
+            $target->latitude = (float) $data['latitude'];
+            $target->longitude = (float) $data['longitude'];
         }
 
         $distance = $this->haversineMeters(
@@ -110,6 +113,10 @@ class VisitService
             throw ValidationException::withMessages([
                 $field => ['Ada kunjungan aktif untuk ini. Lakukan checkout terlebih dahulu.'],
             ]);
+        }
+
+        if ($firstCheckin) {
+            $target->save();
         }
 
         // Check-in lewat Customer: ikutkan Lead aktif milik customer itu supaya aplikasi membuka
@@ -161,7 +168,7 @@ class VisitService
                 $q->whereNull('status_customer')->orWhereIn('status_customer', array_keys(self::LEAD_RANK));
             })
             ->get()
-            ->sortByDesc(fn ($l) => (self::LEAD_RANK[$l->status_customer] ?? 0) * 10000000000 + ($l->updated_at?->timestamp ?? 0))
+            ->sortByDesc(fn($l) => (self::LEAD_RANK[$l->status_customer] ?? 0) * 10000000000 + ($l->updated_at?->timestamp ?? 0))
             ->first()?->id;
     }
 
