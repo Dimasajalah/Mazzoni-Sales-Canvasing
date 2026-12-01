@@ -4,6 +4,10 @@ android {
     namespace = "com.mazzoni.salescanvassing"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
+        def localProps = new Properties()
+        def lpFile = rootProject.file("local.properties")
+        if (lpFile.exists()) { lpFile.withReader { localProps.load(it) } }
+        manifestPlaceholders = [MAPS_API_KEY: localProps.getProperty("MAPS_API_KEY", "")]
         applicationId "com.mazzoni.salescanvassing"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
