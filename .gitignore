@@ -99,3 +99,12 @@ backend/uji-*.php
 backend/project_structure.txt
 /hasil-*.txt
 /nama-file-receipt.txt
+
+frontend/structure_01.txt
+frontend/android/structure.txt
+routes-api.json
+backend/CLAUDE.md
+backend/AGENTS.md
+*.jks
+*.keystore
+*.sql
