@@ -57,10 +57,11 @@ class PettyCashIssueService
         if ($stored) {
             try {
                 $this->writer()->attach($issueId, $stored);
-            } catch (\Throwable) {
+                } catch (\Throwable $e) {
                 // Dokumen Cash Issue sudah tersimpan di Epicor (create() berhasil) -- kegagalan upload foto
                 // TIDAK BOLEH membuat seluruh simpan dianggap gagal (E-08), karena itu bisa memicu Sales
                 // coba Simpan lagi dan membuat dokumen duplikat di Epicor. Perlakukan sebagai E-09.
+                \Illuminate\Support\Facades\Log::warning('Cash Issue: unggah foto bukti gagal', ['issue' => $issueId, 'error' => $e->getMessage()]);
                 foreach ($stored as $s) {
                     $failed[] = $s['original_name'];
                 }
