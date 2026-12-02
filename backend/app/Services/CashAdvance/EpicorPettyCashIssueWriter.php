@@ -130,12 +130,10 @@ class EpicorPettyCashIssueWriter implements PettyCashIssueWriter
     }
 
     /**
-     * Dugaan (belum ada rekaman Network langsung -- Attachments panel GUI Epicor minta Edge Agent, tidak bisa
-     * direkam dari browser). Pola dari payload Update yang SUDAH terbukti (array PCashDocAttch kosong di
-     * setiap request) + konvensi umum BO Epicor: kirim isi file sebagai base64 dalam 1 baris PCashDocAttch,
-     * RowMod "A", lewat endpoint Update yang sama. Kalau struktur field-nya meleset, Epicor akan menolak
-     * dengan pesan error jelas (sama seperti kejadian "Parameter ds is not found" sebelumnya) -- bukan risiko
-     * data korup, karena Update sudah terbukti aman untuk baris PCashDoc.
+     * Unggah foto bukti ke attachment Cash Document di Epicor; file tersimpan di Google Drive lewat
+     * Document Type PC_GDriv. Alur dari dokumen BMT "Contoh API Upload Attachment Petty Cash ke
+     * Google Drive" (1 Des 2026), per file: UploadFileToDocTypeStorage -> GetByID ->
+     * GetNewPCashDocAttch -> Update. Kalau unggah ke Drive gagal, baris attachment tidak dibuat.
      */
     public function attach(int|string $issueId, array $storedPaths): void
     {
@@ -144,40 +142,107 @@ class EpicorPettyCashIssueWriter implements PettyCashIssueWriter
         }
 
         [$deskId, $refNum] = explode('-', (string) $issueId, 2);
-        $row = $this->getDoc($deskId, $refNum);
+        $docType = (string) (config('cash_advance.epicor.attachment_doc_type') ?: 'PC_GDriv');
 
-        $attachments = [];
-        foreach ($storedPaths as $stored) {
+        $uploaded = 0;
+        foreach (array_values($storedPaths) as $i => $stored) {
             $fullPath = storage_path('app/public/' . $stored['path']);
             if (! is_file($fullPath)) {
                 continue;
             }
 
-            $attachments[] = [
-                'Company' => $row['Company'],
-                'CashDeskID' => $deskId,
-                'ReferenceNum' => (int) $refNum,
-                'DrawingDesc' => pathinfo($stored['original_name'], PATHINFO_FILENAME),
-                'FileName' => $stored['original_name'],
-                'XFileRefNum' => 0,
-                'SysRowID' => '00000000-0000-0000-0000-000000000000',
-                'RowMod' => 'A',
-                'Base64Data' => base64_encode((string) file_get_contents($fullPath)),
-            ];
+            // Nama unik per dokumen supaya mudah dikenali di Drive: MOB_<desk>_<ref>_<urut>.<ext>
+            $ext = strtolower(pathinfo($stored['original_name'], PATHINFO_EXTENSION)) ?: 'jpg';
+            $fileName = sprintf('MOB_%s_%s_%02d.%s', $deskId, $refNum, $i + 1, $ext);
+
+            // Langkah 1: kirim isi file (base64) ke Google Drive lewat Document Type.
+            $driveRef = $this->uploadToDocTypeStorage($docType, $fileName, base64_encode((string) file_get_contents($fullPath)));
+
+            // Format FileName wajib: <company>\<docType>\<ID file Drive>\<nama file>
+            $storedFileName = str_replace('/', '\\', $driveRef) . '\\' . $fileName;
+
+            // Langkah 2-3: buat baris attachment di Cash Document, lalu simpan.
+            $description = mb_substr(pathinfo($stored['original_name'], PATHINFO_FILENAME), 0, 50);
+            $this->saveAttachmentRow($deskId, (int) $refNum, $docType, $description, $storedFileName);
+            $uploaded++;
         }
 
-        if (empty($attachments)) {
+        if ($uploaded === 0) {
             throw new \RuntimeException('Tidak ada file yang berhasil dibaca untuk diunggah.');
         }
+    }
 
-        $row['RowMod'] = '';
+    /** Langkah 1: balasan Epicor = "<company>/<docType>/<ID file Google Drive>". */
+    private function uploadToDocTypeStorage(string $docType, string $fileName, string $base64): string
+    {
+        $c = (array) config('cash_advance.epicor');
+        $url = rtrim((string) $c['base_url'], '/') . '/api/v2/odata/' . rawurlencode((string) $c['company'])
+            . '/Ice.BO.AttachmentSvc/UploadFileToDocTypeStorage';
 
-        $response = $this->http()->post($this->url('Update'), [
-            'ds' => $this->emptyDs(['PCashDoc' => [$row], 'PCashDocAttch' => $attachments]),
+        $response = $this->http()->timeout(120)->post($url, [
+            'docTypeID' => $docType,
+            'parentTable' => 'PCashDoc',
+            'fileName' => $fileName,
+            'data' => $base64,
+            'metadata' => '',
         ]);
 
         if ($response->failed()) {
-            throw new \RuntimeException('Epicor menolak unggah attachment (HTTP ' . $response->status() . '): ' . $response->body());
+            throw new \RuntimeException('Epicor menolak unggah file ke Google Drive (HTTP ' . $response->status() . '): ' . $response->body());
+        }
+
+        $ref = (string) $response->json('returnObj');
+        if ($ref === '') {
+            throw new \RuntimeException('Respons UploadFileToDocTypeStorage tidak berisi ID file.');
+        }
+
+        return $ref;
+    }
+
+    /** Langkah 2-3: GetByID -> GetNewPCashDocAttch -> isi DocTypeID/DrawDesc/FileName -> Update. */
+    private function saveAttachmentRow(string $deskId, int $refNum, string $docType, string $description, string $storedFileName): void
+    {
+        $response = $this->http()->post($this->url('GetByID'), [
+            'cashDeskID' => $deskId,
+            'referenceNum' => $refNum,
+        ]);
+        if ($response->failed()) {
+            throw new \RuntimeException('Epicor menolak GetByID (HTTP ' . $response->status() . '): ' . $response->body());
+        }
+        $ds = $response->json('returnObj');
+        if (! is_array($ds)) {
+            throw new \RuntimeException("Dokumen Cash Issue {$deskId}-{$refNum} tidak ditemukan di Epicor.");
+        }
+
+        $response = $this->http()->post($this->url('GetNewPCashDocAttch'), [
+            'ds' => $ds,
+            'cashDeskID' => $deskId,
+            'referenceNum' => $refNum,
+        ]);
+        if ($response->failed()) {
+            throw new \RuntimeException('Epicor menolak GetNewPCashDocAttch (HTTP ' . $response->status() . '): ' . $response->body());
+        }
+        $ds = $response->json('parameters.ds');
+        if (! is_array($ds)) {
+            throw new \RuntimeException('Respons GetNewPCashDocAttch tidak berisi dataset.');
+        }
+
+        $idx = null;
+        foreach ((array) ($ds['PCashDocAttch'] ?? []) as $k => $r) {
+            if (($r['RowMod'] ?? '') === 'A') {
+                $idx = $k;
+            }
+        }
+        if ($idx === null) {
+            throw new \RuntimeException('Respons GetNewPCashDocAttch tidak berisi baris attachment baru.');
+        }
+        $ds['PCashDocAttch'][$idx]['DocTypeID'] = $docType;
+        $ds['PCashDocAttch'][$idx]['DrawDesc'] = $description;
+        $ds['PCashDocAttch'][$idx]['FileName'] = $storedFileName;
+
+        $response = $this->http()->post($this->url('Update'), ['ds' => $ds]);
+        if ($response->failed()) {
+            throw new \RuntimeException('Epicor menolak Update attachment (HTTP ' . $response->status() . '): ' . $response->body());
         }
     }
 
