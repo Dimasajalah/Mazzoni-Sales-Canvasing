@@ -88,10 +88,10 @@ export default function NewPettyCashIssue() {
 
   async function addPhotos(fileList) {
     const incoming = Array.from(fileList)
-    if (photos.length + incoming.length > 3) setErrors((e) => ({ ...e, photos: 'Maksimal 3 foto bukti.' }))
-    const room = Math.max(0, 3 - photos.length)
-    const compressed = await Promise.all(incoming.slice(0, room).map(compressPhoto))
-    setPhotos((prev) => [...prev, ...compressed].slice(0, 3))
+    if (incoming.length === 0) return
+    if (incoming.length > 1) setErrors((e) => ({ ...e, photos: 'Maksimal 1 foto bukti.' }))
+    const compressed = await compressPhoto(incoming[0])
+    setPhotos([compressed])
   }
 
   function validate() {
@@ -292,7 +292,7 @@ export default function NewPettyCashIssue() {
             </button>
           </div>
         </div>
-        <input ref={fileInputRef} type="file" accept="image/jpeg,image/png" capture="environment" multiple hidden onChange={(e) => { addPhotos(e.target.files); e.target.value = '' }} />
+        <input ref={fileInputRef} type="file" accept="image/jpeg,image/png" capture="environment" hidden onChange={(e) => { addPhotos(e.target.files); e.target.value = '' }} />
         {errors.photos && <p className="ca-error-text">{errors.photos}</p>}
       </div>
 

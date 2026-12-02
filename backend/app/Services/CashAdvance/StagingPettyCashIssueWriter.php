@@ -6,9 +6,7 @@ use App\Models\CashAdvanceStagingIssue;
 
 class StagingPettyCashIssueWriter implements PettyCashIssueWriter
 {
-    public function __construct(private readonly int $userId)
-    {
-    }
+    public function __construct(private readonly int $userId) {}
 
     public function create(string $salesId, array $payload): array
     {
@@ -43,7 +41,7 @@ class StagingPettyCashIssueWriter implements PettyCashIssueWriter
     {
         $nextId = (CashAdvanceStagingIssue::max('id') ?? 0) + 1;
 
-        return 'CD-'.str_pad((string) (7 + $nextId), 4, '0', STR_PAD_LEFT);
+        return 'CD-' . str_pad((string) (7 + $nextId), 4, '0', STR_PAD_LEFT);
     }
 
     public function attach(int|string $issueId, array $storedPaths): void
@@ -51,8 +49,8 @@ class StagingPettyCashIssueWriter implements PettyCashIssueWriter
         $issue = CashAdvanceStagingIssue::findOrFail($issueId);
         $current = $issue->attachments ?? [];
 
-        if (count($current) + count($storedPaths) > 3) { // E-11
-            throw new \RuntimeException('Maksimal 3 foto bukti.');
+        if (count($current) + count($storedPaths) > 1) { // E-11
+            throw new \RuntimeException('Maksimal 1 foto bukti.');
         }
 
         $issue->update(['attachments' => array_merge($current, $storedPaths)]);
