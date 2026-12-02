@@ -178,7 +178,12 @@ class EpicorPettyCashIssueWriter implements PettyCashIssueWriter
         }
     }
 
-    /** GetByID -> isi BMT_ImageName_c dan BMT_ImagePath_c di baris PCashDoc -> Update. */
+    /**
+     * GetByID -> isi BMT_ImageName_c dan BMT_ImagePath_c -> PreUpdate -> Update. Urutan dan isi sama dengan
+     * form Attachment di tab Network (2 Des 2026): baris PCashDoc dikirim dua kali (asli RowMod "" lalu
+     * yang diubah RowMod "U"), dan LegalNumGenOpts dari PreUpdate wajib dibawa ke Update, sama seperti
+     * create(). Tanpa PreUpdate, Update ditolak Epicor (HTTP 500 "unexpected internal problem").
+     */
     private function saveImageColumns(string $deskId, int $refNum, string $fileName): void
     {
         $response = $this->http()->post($this->url('GetByID'), [
@@ -193,9 +198,19 @@ class EpicorPettyCashIssueWriter implements PettyCashIssueWriter
             throw new \RuntimeException("Dokumen Cash Issue {$deskId}-{$refNum} tidak ditemukan di Epicor.");
         }
 
-        $ds['PCashDoc'][0]['BMT_ImageName_c'] = $fileName;
-        $ds['PCashDoc'][0]['BMT_ImagePath_c'] = $fileName;
-        $ds['PCashDoc'][0]['RowMod'] = 'U';
+        $original = $ds['PCashDoc'][0];
+        $original['RowMod'] = '';
+        $updated = $original;
+        $updated['BMT_ImageName_c'] = $fileName;
+        $updated['BMT_ImagePath_c'] = $fileName;
+        $updated['RowMod'] = 'U';
+        $ds['PCashDoc'] = [$original, $updated];
+
+        $response = $this->http()->post($this->url('PreUpdate'), ['ds' => $ds, 'requiresUserInput' => false]);
+        if ($response->failed()) {
+            throw new \RuntimeException('Epicor menolak PreUpdate foto bukti (HTTP ' . $response->status() . '): ' . $response->body());
+        }
+        $ds['LegalNumGenOpts'] = (array) $response->json('parameters.ds.LegalNumGenOpts', []);
 
         $response = $this->http()->post($this->url('Update'), ['ds' => $ds]);
         if ($response->failed()) {
