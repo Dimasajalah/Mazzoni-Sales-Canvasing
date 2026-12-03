@@ -116,9 +116,9 @@ export default function Journey() {
             const max = el.scrollHeight - el.clientHeight
             if (max <= 8) { thumb.style.display = 'none'; return }
             thumb.style.display = 'block'
-            const off = bar ? bar.getBoundingClientRect().bottom - el.getBoundingClientRect().top : 0
+            const off = bar ? bar.offsetHeight : 0
             const track = el.clientHeight - off - H - 8
-            thumb.style.top = `${el.scrollTop + off + 4 + (el.scrollTop / max) * track}px`
+            thumb.style.top = `${off + 4 + (el.scrollTop / max) * track}px`
         }
         update()
         el.addEventListener('scroll', update, { passive: true })
@@ -137,6 +137,7 @@ export default function Journey() {
 
     return (
         <Screen className="jp-page">
+            <div className="jp-thumb-rail"><div className="jp-thumb" ref={thumbRef} aria-hidden="true" /></div>
             <div className="home-topbar">
                 <button type="button" className="dots" aria-label="Menu" onClick={() => setSidebarOpen((v) => !v)}>
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -264,7 +265,7 @@ export default function Journey() {
                                     <div className="jp-row-meta">{[l.business_type, [l.city, l.province].filter(Boolean).join(', ')].filter(Boolean).join(' · ')}</div>
                                 </div>
                                 {badge && (
-                                                                        <span className={`jp-row-badge${badge.inline ? ' inline' : ''}`} style={{ color: badge.color }}>
+                                    <span className={`jp-row-badge${badge.inline ? ' inline' : ''}`} style={{ color: badge.color }}>
                                         {badge.lines.map((t, i) => <span key={i}>{t}</span>)}
                                     </span>
                                 )}
@@ -276,8 +277,6 @@ export default function Journey() {
                     })}
                 </div>
             )}
-
-            <div className="jp-thumb" ref={thumbRef} aria-hidden="true" />
 
             <Sidebar
                 open={sidebarOpen}
