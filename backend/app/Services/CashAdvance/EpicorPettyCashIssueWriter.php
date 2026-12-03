@@ -29,7 +29,7 @@ class EpicorPettyCashIssueWriter implements PettyCashIssueWriter
             return null; // gagal preview bukan error fatal -- form tetap tampil, cuma "—"
         }
 
-        return isset($row['ReferenceNum']) ? 'CD-'.str_pad((string) $row['ReferenceNum'], 4, '0', STR_PAD_LEFT) : null;
+        return isset($row['ReferenceNum']) ? 'CD-' . str_pad((string) $row['ReferenceNum'], 4, '0', STR_PAD_LEFT) : null;
     }
 
     public function create(string $salesId, array $payload): array
@@ -93,7 +93,7 @@ class EpicorPettyCashIssueWriter implements PettyCashIssueWriter
 
         return [
             'id' => $saved['CashDeskID'] . '-' . $saved['ReferenceNum'], // tidak ada id tunggal auto-increment; gabungan desk+ref sudah unik
-            'cash_document' => 'CD-'.str_pad((string) $saved['ReferenceNum'], 4, '0', STR_PAD_LEFT), // FDD 4.8-B02: Cash Document = ReferenceNum, bukan Legal Number
+            'cash_document' => 'CD-' . str_pad((string) $saved['ReferenceNum'], 4, '0', STR_PAD_LEFT), // FDD 4.8-B02: Cash Document = ReferenceNum, bukan Legal Number
             'legal_number' => $saved['LegalNumber'] ?: null,
             'creation_date' => substr((string) $saved['CreateDate'], 0, 10),
         ];
@@ -133,15 +133,15 @@ class EpicorPettyCashIssueWriter implements PettyCashIssueWriter
     private const IMAGE_FOLDER = 4;
 
     /**
-     * Unggah foto bukti (SATU file) ke form Attachment buatan tim functional. Alur yang sama dengan
-     * form itu di tab Network (2 Des 2026): file dikirim ke folder server Epicor lewat
-     * Ice.Lib.FileTransferSvc/UploadFile (folder 4), lalu nama file dicatat di dua kolom custom
-     * PCashDoc.BMT_ImageName_c dan BMT_ImagePath_c lewat PCashEntrySvc GetByID -> Update.
-     * Tidak lewat PCashDocAttch / Google Drive. Kalau unggah gagal, kolom tidak diubah.
+     * Unggah foto bukti (SATU file) lewat alur form Attachment tim functional (tab Network, 3 Des 2026):
+     * 1) Ice.Lib.FileTransferSvc/UploadFile (folder 4) menaruh file di server Epicor,
+     * 2) fungsi Epicor BMTCyndi/PettyCashUploadViaAppsScript mengirimnya ke Google Drive dan SENDIRI
+     *    mengisi kolom gambar dokumen (tidak perlu Update PCashEntrySvc dari sini).
+     * Fungsi itu menolak dokumen yang sudah punya lampiran ("already has an attachment"): satu foto per dokumen.
      */
     public function attach(int|string $issueId, array $storedPaths): void
     {
-        if (count($storedPaths) > 1) { // E-11: form Attachment hanya punya satu pasang kolom gambar
+        if (count($storedPaths) > 1) { // E-11: fungsi Epicor hanya menerima satu lampiran per dokumen
             throw new \RuntimeException('Maksimal 1 foto bukti.');
         }
 
@@ -156,8 +156,9 @@ class EpicorPettyCashIssueWriter implements PettyCashIssueWriter
         $ext = strtolower(pathinfo($stored['original_name'], PATHINFO_EXTENSION)) ?: 'jpg';
         $fileName = sprintf('MOB_%s_%s_01.%s', $deskId, $refNum, $ext);
 
+        $sysRowId = $this->docSysRowId($deskId, (int) $refNum);
         $this->uploadToServerFolder($fileName, base64_encode((string) file_get_contents($fullPath)));
-        $this->saveImageColumns($deskId, (int) $refNum, $fileName);
+        $this->saveToDrive($fileName, $sysRowId);
     }
 
     /** Kirim isi file (base64) ke folder server Epicor; kunci file = nama file. */
@@ -178,13 +179,29 @@ class EpicorPettyCashIssueWriter implements PettyCashIssueWriter
         }
     }
 
-    /**
-     * GetByID -> isi BMT_ImageName_c dan BMT_ImagePath_c -> PreUpdate -> Update. Urutan dan isi sama dengan
-     * form Attachment di tab Network (2 Des 2026): baris PCashDoc dikirim dua kali (asli RowMod "" lalu
-     * yang diubah RowMod "U"), dan LegalNumGenOpts dari PreUpdate wajib dibawa ke Update, sama seperti
-     * create(). Tanpa PreUpdate, Update ditolak Epicor (HTTP 500 "unexpected internal problem").
-     */
-    private function saveImageColumns(string $deskId, int $refNum, string $fileName): void
+    /** Panggil fungsi Epicor yang memindahkan file dari folder server ke Google Drive dan mencatatnya di dokumen. */
+    private function saveToDrive(string $fileName, string $sysRowId): void
+    {
+        $c = (array) config('cash_advance.epicor');
+        $url = rtrim((string) $c['base_url'], '/') . '/api/v2/efx/' . rawurlencode((string) $c['company'])
+            . '/BMTCyndi/PettyCashUploadViaAppsScript/';
+
+        $response = $this->http()->timeout(120)->post($url, [
+            'FileName' => $fileName,
+            'TransactionSysRowID' => $sysRowId,
+        ]);
+
+        if ($response->failed()) {
+            throw new \RuntimeException('Epicor menolak PettyCashUploadViaAppsScript (HTTP ' . $response->status() . '): ' . $response->body());
+        }
+        // Fungsi ini membalas HTTP 200 walau gagal; hasil sebenarnya ada di field Success.
+        if ($response->json('Success') !== true) {
+            throw new \RuntimeException('Unggah foto ke Epicor gagal: ' . (string) $response->json('Message', 'tanpa pesan'));
+        }
+    }
+
+    /** SysRowID baris PCashDoc -- kunci yang dipakai fungsi Attachment (TransactionSysRowID). */
+    private function docSysRowId(string $deskId, int $refNum): string
     {
         $response = $this->http()->post($this->url('GetByID'), [
             'cashDeskID' => $deskId,
@@ -193,29 +210,12 @@ class EpicorPettyCashIssueWriter implements PettyCashIssueWriter
         if ($response->failed()) {
             throw new \RuntimeException('Epicor menolak GetByID (HTTP ' . $response->status() . '): ' . $response->body());
         }
-        $ds = $response->json('returnObj');
-        if (! is_array($ds) || empty($ds['PCashDoc'][0])) {
+        $sysRowId = (string) $response->json('returnObj.PCashDoc.0.SysRowID', '');
+        if ($sysRowId === '') {
             throw new \RuntimeException("Dokumen Cash Issue {$deskId}-{$refNum} tidak ditemukan di Epicor.");
         }
 
-        $original = $ds['PCashDoc'][0];
-        $original['RowMod'] = '';
-        $updated = $original;
-        $updated['BMT_ImageName_c'] = $fileName;
-        $updated['BMT_ImagePath_c'] = $fileName;
-        $updated['RowMod'] = 'U';
-        $ds['PCashDoc'] = [$original, $updated];
-
-        $response = $this->http()->post($this->url('PreUpdate'), ['ds' => $ds, 'requiresUserInput' => false]);
-        if ($response->failed()) {
-            throw new \RuntimeException('Epicor menolak PreUpdate foto bukti (HTTP ' . $response->status() . '): ' . $response->body());
-        }
-        $ds['LegalNumGenOpts'] = (array) $response->json('parameters.ds.LegalNumGenOpts', []);
-
-        $response = $this->http()->post($this->url('Update'), ['ds' => $ds]);
-        if ($response->failed()) {
-            throw new \RuntimeException('Epicor menolak Update foto bukti (HTTP ' . $response->status() . '): ' . $response->body());
-        }
+        return $sysRowId;
     }
 
     /** @return array<string, mixed> baris PCashDoc existing (bukan baris baru -- dipakai attach() setelah create()). */
@@ -288,7 +288,7 @@ class EpicorPettyCashIssueWriter implements PettyCashIssueWriter
             if ($sameDay && $sameType && $sameAmt && $isIssue) {
                 return [
                     'id' => $deskId . '-' . $r['PCashDoc_ReferenceNum'],
-                    'cash_document' => 'CD-'.str_pad((string) $r['PCashDoc_ReferenceNum'], 4, '0', STR_PAD_LEFT),
+                    'cash_document' => 'CD-' . str_pad((string) $r['PCashDoc_ReferenceNum'], 4, '0', STR_PAD_LEFT),
                     'legal_number' => $r['PCashDoc_LegalNumber'] ?: null,
                     'creation_date' => substr((string) $r['PCashDoc_CreateDate'], 0, 10),
                 ];
