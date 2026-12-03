@@ -52,9 +52,9 @@
 .jp-row-main.has-badge{ padding-right:82px; }
 .jp-row-name{ font-size:12.5px; font-weight:700; color:#1A1F2B; }
 .jp-row-meta{ margin-top:2px; font-size:10px; color:#6B7280; }
-.jp-row-badge{ position:absolute; top:9px; right:30px; display:flex; flex-direction:column; align-items:flex-end; gap:3px; font-size:10.5px; font-weight:700; line-height:1.3; }
+.jp-row-badge{ position:absolute; top:50%; transform:translateY(-50%); right:30px; display:flex; flex-direction:column; align-items:flex-end; gap:3px; font-size:10.5px; font-weight:700; line-height:1.3; }
 .jp-row-chev{ position:absolute; right:10px; top:50%; transform:translateY(-50%); }
-.jp-row-badge.inline{ position:static; transform:none; flex:none; align-self:center; margin:0 8px 0 auto; text-align:right; font-weight:700; }
+.jp-row-badge.inline{ position:static; transform:none; flex:none; align-self:center; margin:0 -6px 0 auto; text-align:right; font-weight:700; }
 .screen.jp-page {
     background: #FFFFFF;
     overflow-x: hidden;
