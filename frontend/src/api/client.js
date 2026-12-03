@@ -42,7 +42,7 @@ const API_BASE_KEY = 'sc_api_base'
  *  VITE_API_URL hasil build. Ini yang bikin APK nggak perlu di-build ulang tiap kali
  *  laptop/server ganti jaringan (IP lokal berubah). */
 export function getApiBase() {
-  const stored = localStorage.getItem(API_BASE_KEY)
+  const stored = import.meta.env.DEV ? localStorage.getItem(API_BASE_KEY) : null
   if (stored) return stored.replace(/\/$/, '')
   return (import.meta.env.VITE_API_URL || '/api/v1').replace(/\/$/, '')
 }

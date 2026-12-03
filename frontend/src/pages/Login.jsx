@@ -122,14 +122,16 @@ export default function Login() {
         <div className="login-foot">
           <p>v1.0.0 · PT Mazzoni Java Utama © 2026</p>
           <p className="login-credit">Created by<br />Bima Maju Teknologi</p>
-          <button
-            type="button"
-            className="login-server-btn"
-            disabled={step !== 'form'}
-            onClick={() => { setServerInput(getApiBase()); setShowServerModal(true) }}
-          >
-            Pengaturan Server
-          </button>
+          {import.meta.env.DEV && (
+            <button
+              type="button"
+              className="login-server-btn"
+              disabled={step !== 'form'}
+              onClick={() => { setServerInput(getApiBase()); setShowServerModal(true) }}
+            >
+              Pengaturan Server
+            </button>
+          )}
         </div>
       </form>
 
