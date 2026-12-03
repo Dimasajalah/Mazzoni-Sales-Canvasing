@@ -22,9 +22,7 @@ class EpicorPettyCashDashboardSource implements PettyCashDashboardSource
         'BIAYA LAIN' => ['display_name' => 'Lain-lain', 'icon' => 'other', 'sort_order' => 6],
     ];
 
-    public function __construct(private readonly EpicorClient $client)
-    {
-    }
+    public function __construct(private readonly EpicorClient $client) {}
 
     public function summary(string $salesId, string $month): ?array
     {
@@ -109,7 +107,7 @@ class EpicorPettyCashDashboardSource implements PettyCashDashboardSource
             $totals[$bucket]['total'] = ($totals[$bucket]['total'] ?? 0) + (float) ($r['PCashDoc_CashAmt'] ?? 0);
         }
 
-        return collect(self::CATEGORY_DEFS)->map(fn ($def, $op) => [
+        return collect(self::CATEGORY_DEFS)->map(fn($def, $op) => [
             'operation_type' => $op,
             'display_name' => $def['display_name'],
             'icon' => $def['icon'],
@@ -135,20 +133,20 @@ class EpicorPettyCashDashboardSource implements PettyCashDashboardSource
             // FDD 4.6-B02: Lain-lain = kode BIAYA LAIN + semua Operation Type di luar UD01
             $otherKnown = array_diff(array_keys(self::CATEGORY_DEFS), ['BIAYA LAIN']);
             $notIn = collect($otherKnown)
-                ->map(fn ($op) => "PCashDoc_OprTypeCode ne '".str_replace("'", "''", $op)."'")
+                ->map(fn($op) => "PCashDoc_OprTypeCode ne '" . str_replace("'", "''", $op) . "'")
                 ->implode(' and ');
             $filter .= " and ({$notIn})";
         } elseif ($operationType) {
-            $filter .= " and PCashDoc_OprTypeCode eq '".str_replace("'", "''", $operationType)."'";
+            $filter .= " and PCashDoc_OprTypeCode eq '" . str_replace("'", "''", $operationType) . "'";
         }
 
         $rows = $this->client->getBaqWithParams('BMT_PettyCash_Docs', ['CashDeskID' => $cashDeskId], $filter);
 
         return collect($rows)
-            ->filter(fn ($r) => $this->inMonth($r['PCashDoc_CreateDate'] ?? null, $month))
-            ->map(fn ($r) => [
+            ->filter(fn($r) => $this->inMonth($r['PCashDoc_CreateDate'] ?? null, $month))
+            ->map(fn($r) => [
                 'creation_date' => substr((string) ($r['PCashDoc_CreateDate'] ?? ''), 0, 10),
-                'cash_document' => 'CD-'.str_pad((string) ($r['PCashDoc_ReferenceNum'] ?? ''), 4, '0', STR_PAD_LEFT),
+                'cash_document' => 'CD-' . str_pad((string) ($r['PCashDoc_ReferenceNum'] ?? ''), 4, '0', STR_PAD_LEFT),
                 'legal_number' => ($r['PCashDoc_LegalNumber'] ?? '') !== '' ? $r['PCashDoc_LegalNumber'] : null,
                 'amount' => (float) ($r['PCashDoc_CashAmt'] ?? 0),
                 'posted' => $this->isPosted($r), // FDD 4.6-B04
@@ -156,86 +154,90 @@ class EpicorPettyCashDashboardSource implements PettyCashDashboardSource
             ->sortByDesc('creation_date')
             ->values()
             ->all();
-            }
+    }
 
-            public function document(string $salesId, string $cashDocument): ?array
-            {
-                $cashDeskId = $this->resolveCashDeskId($salesId);
-                if ($cashDeskId === null || ! preg_match('/^CD-(\d+)$/', $cashDocument, $m)) {
-                    return null;
-                }
-                $ref = (int) $m[1];
-        
-                // Kepemilikan: dokumen harus ada di daftar Cash Issue milik desk user ini.
-                $own = collect($this->client->getBaqWithParams('BMT_PettyCash_Docs', ['CashDeskID' => $cashDeskId], "PCashDoc_Direction eq 'CI'"))
-                    ->first(fn ($r) => (int) ($r['PCashDoc_ReferenceNum'] ?? 0) === $ref);
-                if (! $own) {
-                    return null;
-                }
-        
-                $ds = $this->fetchDocument($cashDeskId, $ref);
-                $p = $ds['PCashDoc'][0] ?? null;
-                if (! is_array($p)) {
-                    return null;
-                }
-        
-                $code = (string) ($p['OprTypeCode'] ?? '');
-                $op = isset(self::CATEGORY_DEFS[$code]) ? $code : 'BIAYA LAIN'; // sama dengan aturan kategori Lain-lain
-                [$comment, $customer] = $this->splitComment((string) ($p['Comment'] ?? ''));
-        
-                return [
-                    'cash_document' => 'CD-'.str_pad((string) $ref, 4, '0', STR_PAD_LEFT),
-                    'legal_number' => ($p['LegalNumber'] ?? '') !== '' ? $p['LegalNumber'] : null,
-                    'creation_date' => substr((string) ($p['CreateDate'] ?? ''), 0, 10),
-                    'operation_type' => $op,
-                    'display_name' => self::CATEGORY_DEFS[$op]['display_name'],
-                    'icon' => self::CATEGORY_DEFS[$op]['icon'],
-                    'amount' => (float) ($p['CashAmt'] ?? 0),
-                    'posted' => $this->isPosted(['PCashDoc_Posted' => $p['Posted'] ?? false]),
-                    'customer' => $customer,
-                    'comment' => $comment,
-                    'attachments' => collect($ds['PCashDocAttch'] ?? [])
-                        ->map(fn ($a) => ['name' => basename(str_replace('\\', '/', (string) ($a['FileName'] ?? '')))])
-                        ->values()
-                        ->all(),
-                ];
-            }
-        
-            /** Erp.BO.PCashEntrySvc/GetByID: baris PCashDoc + lampiran PCashDocAttch (terbukti lewat probe 30 Nov 2026). */
-            private function fetchDocument(string $cashDeskId, int $ref): array
-            {
-                $c = (array) config('cash_advance.epicor');
-                $url = rtrim((string) $c['base_url'], '/').'/api/v2/odata/'.rawurlencode((string) $c['company']).'/Erp.BO.PCashEntrySvc/GetByID';
-        
-                $response = \Illuminate\Support\Facades\Http::withBasicAuth((string) $c['username'], (string) $c['password'])
-                    ->withOptions(['verify' => filter_var($c['verify_ssl'] ?? true, FILTER_VALIDATE_BOOLEAN)])
-                    ->withHeaders(['x-api-key' => (string) $c['api_key']])
-                    ->acceptJson()
-                    ->timeout((int) ($c['timeout'] ?? 30))
-                    ->post($url, ['cashDeskID' => $cashDeskId, 'referenceNum' => $ref]);
-        
-                if ($response->failed()) {
-                    throw new \RuntimeException('Epicor menolak GetByID Cash Issue (HTTP '.$response->status().')');
-                }
-        
-                return (array) $response->json('returnObj', []);
-            }
-        
-            /** Pisahkan baris "Customer: <id> - <nama>" yang ditambahkan EpicorPettyCashIssueWriter::buildComment. */
-            private function splitComment(string $raw): array
-            {
-                if (! preg_match('/^(.*?)\R?Customer:\s*(.+)$/s', $raw, $m)) {
-                    return [trim($raw), null];
-                }
-                $ref = trim($m[2]);
-                $customer = preg_match('/^(\d+)\s*-\s*(.+)$/', $ref, $p)
-                    ? ['id' => (int) $p[1], 'name' => trim($p[2])]
-                    : ['id' => null, 'name' => $ref];
-        
-                return [trim($m[1]), $customer];
-            }
-        
-            private function inMonth(?string $isoDate, string $month): bool
+    public function document(string $salesId, string $cashDocument): ?array
+    {
+        $cashDeskId = $this->resolveCashDeskId($salesId);
+        if ($cashDeskId === null || ! preg_match('/^CD-(\d+)$/', $cashDocument, $m)) {
+            return null;
+        }
+        $ref = (int) $m[1];
+
+        // Kepemilikan: dokumen harus ada di daftar Cash Issue milik desk user ini.
+        $own = collect($this->client->getBaqWithParams('BMT_PettyCash_Docs', ['CashDeskID' => $cashDeskId], "PCashDoc_Direction eq 'CI'"))
+            ->first(fn($r) => (int) ($r['PCashDoc_ReferenceNum'] ?? 0) === $ref);
+        if (! $own) {
+            return null;
+        }
+
+        $ds = $this->fetchDocument($cashDeskId, $ref);
+        $p = $ds['PCashDoc'][0] ?? null;
+        if (! is_array($p)) {
+            return null;
+        }
+
+        $code = (string) ($p['OprTypeCode'] ?? '');
+        $op = isset(self::CATEGORY_DEFS[$code]) ? $code : 'BIAYA LAIN'; // sama dengan aturan kategori Lain-lain
+        [$comment, $customer] = $this->splitComment((string) ($p['Comment'] ?? ''));
+
+        return [
+            'cash_document' => 'CD-' . str_pad((string) $ref, 4, '0', STR_PAD_LEFT),
+            'legal_number' => ($p['LegalNumber'] ?? '') !== '' ? $p['LegalNumber'] : null,
+            'creation_date' => substr((string) ($p['CreateDate'] ?? ''), 0, 10),
+            'operation_type' => $op,
+            'display_name' => self::CATEGORY_DEFS[$op]['display_name'],
+            'icon' => self::CATEGORY_DEFS[$op]['icon'],
+            'amount' => (float) ($p['CashAmt'] ?? 0),
+            'posted' => $this->isPosted(['PCashDoc_Posted' => $p['Posted'] ?? false]),
+            'customer' => $customer,
+            'comment' => $comment,
+            'attachments' => collect($ds['PCashDocAttch'] ?? [])
+                ->map(fn($a) => (string) ($a['FileName'] ?? ''))
+                ->when(($p['BMT_ImageName_c'] ?? '') !== '', fn($c) => $c->prepend((string) $p['BMT_ImageName_c']))
+                ->map(fn($f) => ['name' => basename(str_replace('\\', '/', $f))])
+                ->filter(fn($a) => $a['name'] !== '')
+                ->unique('name')
+                ->values()
+                ->all(),
+        ];
+    }
+
+    /** Erp.BO.PCashEntrySvc/GetByID: baris PCashDoc + lampiran PCashDocAttch (terbukti lewat probe 30 Nov 2026). */
+    private function fetchDocument(string $cashDeskId, int $ref): array
+    {
+        $c = (array) config('cash_advance.epicor');
+        $url = rtrim((string) $c['base_url'], '/') . '/api/v2/odata/' . rawurlencode((string) $c['company']) . '/Erp.BO.PCashEntrySvc/GetByID';
+
+        $response = \Illuminate\Support\Facades\Http::withBasicAuth((string) $c['username'], (string) $c['password'])
+            ->withOptions(['verify' => filter_var($c['verify_ssl'] ?? true, FILTER_VALIDATE_BOOLEAN)])
+            ->withHeaders(['x-api-key' => (string) $c['api_key']])
+            ->acceptJson()
+            ->timeout((int) ($c['timeout'] ?? 30))
+            ->post($url, ['cashDeskID' => $cashDeskId, 'referenceNum' => $ref]);
+
+        if ($response->failed()) {
+            throw new \RuntimeException('Epicor menolak GetByID Cash Issue (HTTP ' . $response->status() . ')');
+        }
+
+        return (array) $response->json('returnObj', []);
+    }
+
+    /** Pisahkan baris "Customer: <id> - <nama>" yang ditambahkan EpicorPettyCashIssueWriter::buildComment. */
+    private function splitComment(string $raw): array
+    {
+        if (! preg_match('/^(.*?)\R?Customer:\s*(.+)$/s', $raw, $m)) {
+            return [trim($raw), null];
+        }
+        $ref = trim($m[2]);
+        $customer = preg_match('/^(\d+)\s*-\s*(.+)$/', $ref, $p)
+            ? ['id' => (int) $p[1], 'name' => trim($p[2])]
+            : ['id' => null, 'name' => $ref];
+
+        return [trim($m[1]), $customer];
+    }
+
+    private function inMonth(?string $isoDate, string $month): bool
     {
         return $isoDate !== null && str_starts_with($isoDate, $month);
     }
