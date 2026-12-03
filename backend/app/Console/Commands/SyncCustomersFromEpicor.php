@@ -58,8 +58,8 @@ class SyncCustomersFromEpicor extends Command
         $hasGroupColumn = Schema::hasColumn('customers', 'customer_group');
         $hasTerritoryColumn = Schema::hasColumn('customers', 'territory');
         $hasTypeColumn = Schema::hasColumn('customers', 'customer_type');
-        $termsCols = array_values(array_filter(['payment_terms', 'currency'], fn ($c) => Schema::hasColumn('customers', $c)));
-        $detailCols = array_values(array_filter(['kelurahan', 'kecamatan', 'postal_code'], fn ($c) => Schema::hasColumn('customers', $c)));
+        $termsCols = array_values(array_filter(['payment_terms', 'currency'], fn($c) => Schema::hasColumn('customers', $c)));
+        $detailCols = array_values(array_filter(['kelurahan', 'kecamatan', 'postal_code'], fn($c) => Schema::hasColumn('customers', $c)));
 
         $bar = $this->output->createProgressBar($total);
         $bar->start();
@@ -152,7 +152,8 @@ class SyncCustomersFromEpicor extends Command
                     }
                 } catch (Throwable $e) {
                     Log::warning('SyncCustomersFromEpicor: gagal ambil TotOpenCredit', [
-                        'customer' => $customerCode, 'error' => $e->getMessage(),
+                        'customer' => $customerCode,
+                        'error' => $e->getMessage(),
                     ]);
                 }
             }
@@ -179,13 +180,17 @@ class SyncCustomersFromEpicor extends Command
             }
 
             $existing = Customer::where('customer_code', $customerCode)->first();
+            if (! $existing && filled($row['Customer_CustNum'] ?? null)) {
+                $existing = Customer::where('epicor_customer_num', (string) $row['Customer_CustNum'])->orderBy('id')->first();
+            }
 
-            Customer::updateOrCreate(
-                ['customer_code' => $customerCode],
-                $attributes
-            );
-
-            $existing ? $updated++ : $created++;
+            if ($existing) {
+                $existing->update(['customer_code' => $customerCode] + $attributes);
+                $updated++;
+            } else {
+                Customer::create(['customer_code' => $customerCode] + $attributes);
+                $created++;
+            }
             $bar->advance();
         }
 
