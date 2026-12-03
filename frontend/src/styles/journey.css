@@ -80,4 +80,4 @@
 .screen.jp-page::-webkit-scrollbar{ display:none; width:0; }
 .jp-thumb{ position:absolute; right:2px; width:5px; height:164px; border-radius:3px; background:#9C9487; pointer-events:none; z-index:10; display:none; }
 .screen.jp-page{ overscroll-behavior-y:none; }
-.jp-thumb-rail{ position:sticky; margin:0 -18px; top:calc(var(--top) * -1); height:0; z-index:10; pointer-events:none; }
+.jp-thumb-rail{ display:none; }
