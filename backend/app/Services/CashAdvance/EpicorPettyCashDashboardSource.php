@@ -120,7 +120,7 @@ class EpicorPettyCashDashboardSource implements PettyCashDashboardSource
             return [
                 'operation_type' => (string) $code,
                 'display_name' => $def['display_name'] ?? $this->prettyName((string) $description),
-                'icon' => $def['icon'] ?? 'other',
+                'icon' => $def['icon'] ?? 'auto',
                 'sort_order' => $def['sort_order'] ?? 100,
                 'doc_count' => $totals[$code]['doc_count'] ?? 0,
                 'total' => $totals[$code]['total'] ?? 0,

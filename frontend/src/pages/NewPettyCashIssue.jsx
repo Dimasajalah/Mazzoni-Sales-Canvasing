@@ -7,6 +7,7 @@ import { Screen, TopBar } from '../components/ui'
 import { useDebounce } from '../hooks/useDebounce'
 import { useUi } from '../context/UiContext'
 import { fmtIdr } from '../lib/money'
+import { autoCategoryIcon } from '../lib/categoryIcon'
 import '../styles/cashadvance.css'
 
 // Sama dengan CATEGORY_ICON di PettyCashCategoryDetail.jsx, tapi keyed by icon slug (field "icon" dari API)
@@ -206,7 +207,9 @@ export default function NewPettyCashIssue() {
   }
 
   const selectedCat = categoryList.find((c) => c.operation_type === opType)
-  const selectedIcon = selectedCat ? (ICON_BY_SLUG[selectedCat.icon] || ICON_BY_SLUG.other) : null
+  const selectedIcon = selectedCat
+    ? (selectedCat.icon === 'auto' ? autoCategoryIcon(selectedCat.operation_type, selectedCat.display_name) : (ICON_BY_SLUG[selectedCat.icon] || ICON_BY_SLUG.other))
+    : null
 
   return (
     <Screen className="ca-cat-page">
@@ -231,9 +234,13 @@ export default function NewPettyCashIssue() {
         <div className="ca-f-select-wrap">
           {selectedIcon && (
             <span className="ca-f-select-ic" style={{ background: selectedIcon.bg }}>
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                {selectedIcon.path}
-              </svg>
+              {selectedIcon.letter ? (
+                <b style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%', height: '100%', color: '#fff', fontSize: 11, fontWeight: 700 }}>{selectedIcon.letter}</b>
+              ) : (
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                  {selectedIcon.path}
+                </svg>
+              )}
             </span>
           )}
           <select className={`ca-f-select${selectedIcon ? ' has-icon' : ''}`} value={opType} onChange={(e) => setOpType(e.target.value)}>

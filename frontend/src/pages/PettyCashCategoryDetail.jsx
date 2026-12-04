@@ -5,6 +5,7 @@ import { getCashAdvanceDocuments } from '../api'
 import { Screen, TopBar } from '../components/ui'
 import { useUi } from '../context/UiContext'
 import { fmtIdr } from '../lib/money'
+import { autoCategoryIcon } from '../lib/categoryIcon'
 import '../styles/cashadvance.css'
 
 // Sama dengan CashAdvance.jsx — warna & ikon per kategori (FDD 2.3 / UD01_BMT_MobCategory)
@@ -40,17 +41,20 @@ export default function PettyCashCategoryDetail() {
     const displayName = state?.displayName || OPR_TYPE_DISPLAY[operationType] || operationType
     const isLainLain = displayName === 'Lain-lain'
     const total = (docs || []).reduce((sum, d) => sum + d.amount, 0)
-    const iconDef = CATEGORY_ICON[displayName] || CATEGORY_ICON['Lain-lain']
-
+    const iconDef = CATEGORY_ICON[displayName] || autoCategoryIcon(operationType, displayName)
     return (
         <Screen className="ca-cat-page">
             <TopBar title={displayName.toUpperCase()} />
 
             <div className="ca-cat-total-card">
                 <span className="ca-cat-total-ic" style={{ background: iconDef.bg }}>
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-                        {iconDef.path}
-                    </svg>
+                    {iconDef.letter ? (
+                        <b style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%', height: '100%', color: '#fff', fontSize: 18, fontWeight: 700 }}>{iconDef.letter}</b>
+                    ) : (
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+                            {iconDef.path}
+                        </svg>
+                    )}
                 </span>
                 <span className="ca-cat-total-info">
                     <span>Total {displayName}</span>

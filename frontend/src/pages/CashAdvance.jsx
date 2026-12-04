@@ -8,6 +8,7 @@ import { useAuth } from '../context/AuthContext'
 import { useUi } from '../context/UiContext'
 import { canOrder } from '../lib/roles'
 import { fmtIdr } from '../lib/money'
+import { autoCategoryIcon } from '../lib/categoryIcon'
 import '../styles/cashadvance.css'
 
 const CATEGORY_ICON = {
@@ -199,14 +200,18 @@ export default function CashAdvance() {
               </div>
             )}
             {categories.map((c) => {
-              const iconDef = CATEGORY_ICON[c.icon] || CATEGORY_ICON.other
+              const iconDef = c.icon === 'auto' ? autoCategoryIcon(c.operation_type, c.display_name) : (CATEGORY_ICON[c.icon] || CATEGORY_ICON.other)
               return (
                 <button key={c.operation_type} className="ca-category-row"
                   onClick={() => nav(`/cash-advance/category/${encodeURIComponent(c.operation_type)}`, { state: { month, displayName: c.display_name } })}>
                   <span className="ca-icon" style={{ background: iconDef.bg }}>
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-                      {iconDef.path}
-                    </svg>
+                    {iconDef.letter ? (
+                      <b style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%', height: '100%', color: '#fff', fontSize: 14, fontWeight: 700 }}>{iconDef.letter}</b>
+                    ) : (
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+                        {iconDef.path}
+                      </svg>
+                    )}
                   </span>
                   <span className="ca-category-info">
                     <strong>{c.display_name}</strong>
