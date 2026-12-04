@@ -3,7 +3,7 @@
 // unggah foto) tidak berubah; tampilan mengikuti dokumen.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { createLead, getTaskSets, uploadLeadPhoto } from '../api'
+import { createLead, getCustomerGroups, getTaskSets, uploadLeadPhoto } from '../api'
 import { Field } from '../components/Field'
 import LocationPicker from '../components/LocationPicker'
 import { Screen } from '../components/ui'
@@ -25,7 +25,7 @@ import '../styles/newlead.css'
 // Type lama TIDAK pernah kepake di mockup manapun, jadi dibuang.
 // value = yang disimpan & dipakai badge Journey (singkat); label = yang ditampilin di dropdown
 // New Lead (dokumen hal. 12 nulis "Horeka (Hotel / Resto / Cafe)" di situ).
-const CUSTOMER_GROUPS = [
+const DEFAULT_CUSTOMER_GROUPS = [
   { value: 'Horeka', label: 'Horeka (Hotel / Resto / Cafe)' },
   { value: 'Grocery', label: 'Grocery' },
   { value: 'Distributor', label: 'Distributor' },
@@ -41,7 +41,7 @@ const EMPTY_FORM = {
   country: 'Indonesia',
   phone: '',
   email: '',
-  business_type: CUSTOMER_GROUPS[0].value,
+  business_type: '',
   npwp: '',
   ktp: '',
   estimated_value: '',
@@ -90,6 +90,15 @@ export default function NewLead() {
   const [taskSetId, setTaskSetId] = useState('')
   const [photos, setPhotos] = useState([])
   const [form, setForm] = useState(EMPTY_FORM)
+  const [groups, setGroups] = useState(DEFAULT_CUSTOMER_GROUPS)
+
+  useEffect(() => {
+    getCustomerGroups()
+      .then((list) => {
+        if (Array.isArray(list) && list.length) setGroups(list.map((g) => ({ value: g.name, label: g.name })))
+      })
+      .catch(() => { })
+  }, [])
   // Saran kode pos untuk dropdown (dari hasil geocoding alamat/peta); isian tetap bebas diketik.
   const [postalHints, setPostalHints] = useState([])
   const camRef = useRef(null)
@@ -351,8 +360,12 @@ export default function NewLead() {
             <input required value={form.customer_code} onChange={set('customer_code')} placeholder="MZ00231" />
           </Field>
           <Field label="Customer Group *">
-            <select value={form.business_type} onChange={set('business_type')}>
-              {CUSTOMER_GROUPS.map((g) => (
+            <select required value={form.business_type} onChange={set('business_type')}>
+              <option value="">— Pilih Customer Group —</option>
+              {form.business_type && !groups.some((g) => g.value === form.business_type) && (
+                <option value={form.business_type}>{form.business_type}</option>
+              )}
+              {groups.map((g) => (
                 <option key={g.value} value={g.value}>{g.label}</option>
               ))}
             </select>
@@ -480,7 +493,7 @@ export default function NewLead() {
                   {t.name}
                 </button>
               ))}
-                        </div>
+            </div>
           </div>
         </Card>
 

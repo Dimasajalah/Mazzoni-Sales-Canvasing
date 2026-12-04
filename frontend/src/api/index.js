@@ -192,6 +192,8 @@ export const saveQuoteHeader = (id, payload) => apiPost(`/quotes/${id}/header`, 
 
 export const getSalesReps = () => apiGet('/sales-reps').then(unwrap)
 
+export const getCustomerGroups = () => apiGet('/customer-groups').then(unwrap)
+
 export const getQuotePdf = (id) => apiGet(`/quotes/${id}/pdf`).then(unwrap)
 
 export const saveQuoteLines = (id, lines) => apiPost(`/quotes/${id}/lines/replace`, { lines }).then(unwrap)

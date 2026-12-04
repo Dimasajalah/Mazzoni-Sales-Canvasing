@@ -218,6 +218,7 @@ Route::prefix('v1')->group(function () {
         Route::post('/quotes', [QuoteController::class, 'store']);
         Route::get('/quotes/{id}', [QuoteController::class, 'show']);
         Route::get('/sales-reps', [QuoteController::class, 'salesReps']);
+        Route::get('/customer-groups', [\App\Http\Controllers\Api\V1\CustomerGroupController::class, 'index']);
         Route::patch('/quotes/{id}', [QuoteController::class, 'update']);
         Route::post('/quotes/{id}/header', [QuoteController::class, 'update']);
         Route::get('/quotes/{id}/pdf', [QuoteController::class, 'pdf']);
