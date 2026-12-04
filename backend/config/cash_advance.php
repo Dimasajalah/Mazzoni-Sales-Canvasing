@@ -73,6 +73,12 @@ return [
     ],
     // Operation Type baru di Epicor muncul di app paling lambat sekian detik.
     'opr_type_cache_seconds' => (int) env('CASH_ADVANCE_OPRTYPE_CACHE', 60),
+
+    // Override ikon per Operation Type: 'KODE' => 'NamaIkonLucide' (daftar: lucide.dev/icons, tulis PascalCase).
+    // Opsional. Tanpa entri di sini, ikon dipilih otomatis di app. Cukup deploy backend, tanpa build APK.
+    'opr_type_icons' => [
+        'BIAYA SEWA' => 'Car',
+    ],
     // Pembayaran AR (ArPaymentForm) dikirim ke Epicor sebagai Cash Receipt lewat Petty Cash desk sales (Operation Type "Receipt Cust").
     'ar_receipt' => [
         'enabled' => filter_var(env('AR_RECEIPT_EPICOR_SYNC', false), FILTER_VALIDATE_BOOLEAN),

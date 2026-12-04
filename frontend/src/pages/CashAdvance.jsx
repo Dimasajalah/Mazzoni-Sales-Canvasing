@@ -200,7 +200,7 @@ export default function CashAdvance() {
               </div>
             )}
             {categories.map((c) => {
-              const iconDef = c.icon === 'auto' ? autoCategoryIcon(c.operation_type, c.display_name) : (CATEGORY_ICON[c.icon] || CATEGORY_ICON.other)
+              const iconDef = c.icon === 'auto' ? autoCategoryIcon(c.operation_type, c.display_name, c.icon_name) : (CATEGORY_ICON[c.icon] || CATEGORY_ICON.other)
               return (
                 <button key={c.operation_type} className="ca-category-row"
                   onClick={() => nav(`/cash-advance/category/${encodeURIComponent(c.operation_type)}`, { state: { month, displayName: c.display_name } })}>

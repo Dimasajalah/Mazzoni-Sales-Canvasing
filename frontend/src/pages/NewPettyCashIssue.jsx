@@ -208,7 +208,7 @@ export default function NewPettyCashIssue() {
 
   const selectedCat = categoryList.find((c) => c.operation_type === opType)
   const selectedIcon = selectedCat
-    ? (selectedCat.icon === 'auto' ? autoCategoryIcon(selectedCat.operation_type, selectedCat.display_name) : (ICON_BY_SLUG[selectedCat.icon] || ICON_BY_SLUG.other))
+    ? (selectedCat.icon === 'auto' ? autoCategoryIcon(selectedCat.operation_type, selectedCat.display_name, selectedCat.icon_name) : (ICON_BY_SLUG[selectedCat.icon] || ICON_BY_SLUG.other))
     : null
 
   return (

@@ -114,13 +114,16 @@ class EpicorPettyCashDashboardSource implements PettyCashDashboardSource
             $types[$code] ??= $code; // dokumen lama dari tipe yang kini dimatikan tetap tampil
         }
 
-        return collect($types)->map(function ($description, $code) use ($totals) {
+        $iconOverrides = (array) config('cash_advance.opr_type_icons', []);
+
+        return collect($types)->map(function ($description, $code) use ($totals, $iconOverrides) {
             $def = self::CATEGORY_DEFS[$code] ?? null; // CATEGORY_DEFS kini hanya tampilan khusus (nama/ikon/urutan)
 
             return [
                 'operation_type' => (string) $code,
                 'display_name' => $def['display_name'] ?? $this->prettyName((string) $description),
                 'icon' => $def['icon'] ?? 'auto',
+                'icon_name' => $iconOverrides[$code] ?? null,
                 'sort_order' => $def['sort_order'] ?? 100,
                 'doc_count' => $totals[$code]['doc_count'] ?? 0,
                 'total' => $totals[$code]['total'] ?? 0,
