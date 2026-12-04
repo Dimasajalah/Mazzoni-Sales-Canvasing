@@ -13,11 +13,10 @@ class LeadCodeGenerator
 {
     public static function next(): string
     {
-        // Urutan string "MZ00099" < "MZ00100" sama persis dengan urutan angkanya selama digitnya
-        // sama panjang (5 digit) -- jadi aman diurutkan sebagai teks, tidak perlu parse semua baris.
-        // Kode lama ada yang 4 digit (mis. MZ0987) dan yang baru 5 digit (MZ00988). Diurutkan
-        // sebagai teks saja, "MZ0987" malah dianggap terbesar. Karena itu urutkan panjang dulu.
+        // Hanya kode berpola MZ + angka murni (MZ00231) yang dihitung. Kode bebas seperti
+        // MZTEST01 diabaikan. Panjang diurutkan dulu karena kode lama ada yang 4 digit.
         $last = Lead::where('customer_code', 'like', 'MZ%')
+            ->whereRaw("customer_code GLOB 'MZ[0-9]*' AND customer_code NOT GLOB 'MZ*[^0-9]*'")
             ->orderByRaw('LENGTH(customer_code) DESC')
             ->orderByDesc('customer_code')
             ->value('customer_code');
@@ -27,6 +26,13 @@ class LeadCodeGenerator
             $seq = ((int) $m[1]) + 1;
         }
 
-        return sprintf('MZ%05d', $seq);
+        // Pengaman: lewati nomor yang sudah terpakai, supaya tidak pernah bentrok lagi.
+        $code = sprintf('MZ%05d', $seq);
+        while (Lead::where('customer_code', $code)->exists()) {
+            $seq++;
+            $code = sprintf('MZ%05d', $seq);
+        }
+
+        return $code;
     }
 }
