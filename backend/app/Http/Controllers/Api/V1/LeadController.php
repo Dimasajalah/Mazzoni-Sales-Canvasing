@@ -70,6 +70,7 @@ class LeadController extends Controller
         ]);
 
         $lead = $this->leadService->create($data, $request->user());
+        $this->leadService->pushLeadToEpicor($lead);
 
         return ApiResponse::success($lead, 'Lead berhasil dibuat', 201);
     }

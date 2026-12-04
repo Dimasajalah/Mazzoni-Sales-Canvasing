@@ -87,6 +87,9 @@ class Lead extends Model
         'estimated_value',
         'register_date',
         'client_uuid',
+        'epicor_customer_num',
+        'epicor_sync_status',
+        'epicor_sync_error',
     ];
 
     protected function casts(): array

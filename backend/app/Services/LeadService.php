@@ -354,7 +354,8 @@ class LeadService
             'longitude' => $lead->longitude,
             'salesperson_id' => $lead->salesperson_id,
             'active' => true,
-            'sync_status' => 'PENDING',
+            'epicor_customer_num' => $a['epicor_customer_num'] ?? null,
+            'sync_status' => ! empty($a['epicor_customer_num']) ? 'SYNCED' : 'PENDING',
         ]);
 
         $lead->update(['customer_id' => $customer->id]);
@@ -387,6 +388,59 @@ class LeadService
                 $c->update(['sync_status' => 'FAILED']);
                 \Illuminate\Support\Facades\Log::warning('Push customer ke Epicor gagal', [
                     'customer_id' => $id,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        })->afterResponse();
+    }
+
+    /** Customer sementara (tidak disimpan) dari data lead, hanya untuk dikirim ke Epicor. */
+    public function epicorCustomerFromLead(Lead $lead): Customer
+    {
+        return new Customer([
+            'customer_code' => mb_strtoupper(trim((string) $lead->customer_code)),
+            'name' => $lead->business_name,
+            'address' => $lead->address,
+            'city' => $lead->city,
+            'province' => $lead->province,
+            'postal_code' => $lead->postal_code,
+            'customer_group' => $lead->business_type,
+            'phone' => $lead->phone,
+            'email' => $lead->email,
+            'salesperson_id' => $lead->salesperson_id,
+        ]);
+    }
+
+    /** Kirim Lead ke Customer Entry Epicor (Suspect) setelah respons terkirim. Gagal: status FAILED. */
+    public function pushLeadToEpicor(Lead $lead): void
+    {
+        if ($lead->customer_id || $lead->epicor_customer_num || trim((string) $lead->customer_code) === '') {
+            return;
+        }
+
+        $id = $lead->id;
+
+        dispatch(function () use ($id) {
+            set_time_limit(180);
+            $l = Lead::find($id);
+            if (! $l || $l->epicor_customer_num) {
+                return;
+            }
+
+            try {
+                $r = app(\App\Services\Epicor\EpicorCustomerService::class)->create($this->epicorCustomerFromLead($l));
+                $l->update([
+                    'epicor_customer_num' => (string) $r['custNum'],
+                    'epicor_sync_status' => 'SYNCED',
+                    'epicor_sync_error' => null,
+                ]);
+            } catch (\Throwable $e) {
+                $l->update([
+                    'epicor_sync_status' => 'FAILED',
+                    'epicor_sync_error' => mb_substr($e->getMessage(), 0, 500),
+                ]);
+                \Illuminate\Support\Facades\Log::warning('Push lead ke Epicor gagal', [
+                    'lead_id' => $id,
                     'error' => $e->getMessage(),
                 ]);
             }
