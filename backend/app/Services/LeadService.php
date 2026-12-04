@@ -319,6 +319,7 @@ class LeadService
     /**
      * Bentuk Customer dari data lead. Idempotent: kalau lead sudah punya customer, tidak membuat
      * yang baru. Dipakai Form Brand (Tertarik) dan penyelesaian tugas Brand Awareness (Lanjut).
+     * Customer lalu dikirim ke Epicor setelah respons app terkirim (lihat pushToEpicor).
      */
     public function ensureCustomer(Lead $lead): Customer
     {
@@ -326,10 +327,26 @@ class LeadService
             return $lead->customer;
         }
 
+        $a = $lead->getAttributes();
+
+        // Kode = Customer Code dari form New Lead, sekaligus CustID di Epicor (maks. 10 karakter).
+        // Kalau kosong, kepanjangan, atau sudah dipakai, pakai kode sementara; pengiriman ke Epicor
+        // akan berstatus FAILED dan perlu dibereskan manual.
+        $code = mb_strtoupper(trim((string) ($a['customer_code'] ?? '')));
+        if ($code === '' || mb_strlen($code) > 10 || Customer::where('customer_code', $code)->exists()) {
+            $code = $this->nextCustomerCode();
+        }
+
         $customer = Customer::create([
-            'customer_code' => $this->nextCustomerCode(),
+            'customer_code' => $code,
             'name' => $lead->business_name,
             'address' => $lead->address,
+            'city' => $a['city'] ?? null,
+            'province' => $a['province'] ?? null,
+            'postal_code' => $a['postal_code'] ?? null,
+            'kecamatan' => $a['kecamatan'] ?? null,
+            'kelurahan' => $a['kelurahan'] ?? null,
+            'customer_group' => $a['business_type'] ?? null,
             'phone' => $lead->phone,
             'email' => $lead->email,
             'npwp' => $lead->npwp,
@@ -337,14 +354,43 @@ class LeadService
             'longitude' => $lead->longitude,
             'salesperson_id' => $lead->salesperson_id,
             'active' => true,
-            // Kode di atas sementara (belum dari Epicor); menunggu jawaban tim functional
-            // soal siapa yang menerbitkan nomor resmi CustomerSvc saat integrasi Epicor berjalan.
             'sync_status' => 'PENDING',
         ]);
 
         $lead->update(['customer_id' => $customer->id]);
 
+        $this->pushToEpicor($customer);
+
         return $customer;
+    }
+
+    /** Kirim Customer ke Epicor setelah respons terkirim. Gagal: status FAILED, app tidak terblokir. */
+    public function pushToEpicor(Customer $customer): void
+    {
+        $id = $customer->id;
+
+        dispatch(function () use ($id) {
+            set_time_limit(180);
+            $c = Customer::find($id);
+            if (! $c || $c->epicor_customer_num) {
+                return;
+            }
+
+            try {
+                $r = app(\App\Services\Epicor\EpicorCustomerService::class)->create($c);
+                $c->update([
+                    'epicor_customer_num' => (string) $r['custNum'],
+                    'sync_status' => 'SYNCED',
+                    'last_sync_at' => now(),
+                ]);
+            } catch (\Throwable $e) {
+                $c->update(['sync_status' => 'FAILED']);
+                \Illuminate\Support\Facades\Log::warning('Push customer ke Epicor gagal', [
+                    'customer_id' => $id,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        })->afterResponse();
     }
 
     private function nextCustomerCode(): string

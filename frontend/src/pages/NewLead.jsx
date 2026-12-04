@@ -357,7 +357,7 @@ export default function NewLead() {
             <input required value={form.business_name} onChange={set('business_name')} placeholder="e.g. Toko Nuryadi Jaya" />
           </Field>
           <Field label="Customer Code *">
-            <input required value={form.customer_code} onChange={set('customer_code')} placeholder="MZ00231" />
+            <input required maxLength={10} value={form.customer_code} onChange={set('customer_code')} placeholder="MZ00231" />
           </Field>
           <Field label="Customer Group *">
             <select required value={form.business_type} onChange={set('business_type')}>
@@ -429,7 +429,7 @@ export default function NewLead() {
         <Card icon="phone" title="Customer Contact">
           <div className="row">
             <Field label="Phone *" style={{ flex: 1 }}>
-              <input value={form.phone} onChange={set('phone')} placeholder="0812-xxxx" />
+              <input required value={form.phone} onChange={set('phone')} placeholder="0812-xxxx" />
             </Field>
             <Field label="Email" style={{ flex: 1 }}>
               <input type="email" value={form.email} onChange={set('email')} placeholder="store@mail.com" />

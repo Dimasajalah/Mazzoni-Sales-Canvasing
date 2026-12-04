@@ -268,7 +268,7 @@ class EpicorClient
      * @param  array<string,mixed>  $body
      * @return array<string,mixed>
      */
-    public function callService(string $service, string $method, array $body = []): array
+    public function callService(string $service, string $method, array $body = [], array $extraHeaders = []): array
     {
         if ($this->baseUrl === '' || $this->company === '') {
             throw new RuntimeException(
@@ -285,11 +285,11 @@ class EpicorClient
             CURLOPT_POSTFIELDS     => json_encode((object) $body),
             CURLOPT_HTTPAUTH       => CURLAUTH_BASIC,
             CURLOPT_USERPWD        => "{$this->username}:{$this->password}",
-            CURLOPT_HTTPHEADER     => [
+            CURLOPT_HTTPHEADER     => array_merge([
                 'Accept: application/json',
                 'Content-Type: application/json',
                 "X-API-Key: {$this->apiKey}",
-            ],
+            ], $extraHeaders),
             CURLOPT_SSL_VERIFYPEER => $this->verifySsl,
             CURLOPT_SSL_VERIFYHOST => $this->verifySsl ? 2 : 0,
             CURLOPT_CONNECTTIMEOUT => 15,
