@@ -25,6 +25,8 @@ export const uploadLeadPhoto = (leadId, file) => {
   return apiForm(`/leads/${leadId}/photo`, fd).then(unwrap)
 }
 
+export const openLeadProfile = (leadId) => apiPost(`/leads/${leadId}/open-profile`, {}).then(unwrap)
+
 // --- Mesin tugas & journey ---
 export const getLeadTasks = (params = {}) => {
   const q = new URLSearchParams(params).toString()

@@ -75,6 +75,7 @@ Route::prefix('v1')->group(function () {
         Route::post('/leads/{id}/followups', [LeadController::class, 'followup']);
         Route::post('/leads/{lead}/followup', [LeadController::class, 'followup']);
         Route::post('/leads/{id}/photo', [LeadController::class, 'photo']);
+        Route::post('/leads/{id}/open-profile', [LeadController::class, 'openProfile']);
 
         // Mesin tugas & journey (FDD 4.3, poin 2-3)
         Route::get('/leads/{id}/tasks', [LeadTaskController::class, 'forLead']);

@@ -4,7 +4,7 @@
 // grouping berdasarkan huruf awal nama, badge status berwarna per kartu, FAB tambah.
 import { useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { getCustomerActivityDates, getCustomers, getLeads, getVisits } from '../api'
+import { getCustomerActivityDates, getCustomers, getLeads, getVisits, openLeadProfile } from '../api'
 import { Screen } from '../components/ui'
 import { Sidebar } from '../components/Sidebar'
 import { useAuth } from '../context/AuthContext'
@@ -92,7 +92,7 @@ export default function Customers() {
     } catch { /* abaikan kalau storage penuh/diblokir */ }
   }, [filterStages, filterGroups, myCustomersOnly])
 
-  
+
   useEffect(() => {
     try { sessionStorage.setItem('cu_q', q); sessionStorage.setItem('cu_sort', sortMode) } catch { /* abaikan */ }
   }, [q, sortMode])
@@ -287,7 +287,7 @@ export default function Customers() {
     ['quote_date', 'Last Quote Date', true],
     ['order_date', 'Last Order Date', true],
   ]
-  
+
   const openSortSheet = () => {
     openSheet('', (
       <div className="cu-sort-sheet">
@@ -322,9 +322,17 @@ export default function Customers() {
   const renderRow = (it) => {
     const badge = STATUS_BADGE[it.stage] || STATUS_BADGE.PROSPEK
     const hasDetail = !!it.customerId
-    const onRowClick = () => {
-      if (hasDetail) nav(`/customers/${it.customerId}`)
-      else showToast('Customer ini belum punya profil lengkap (masih tahap prospek)', { warn: true })
+    const onRowClick = async () => {
+      if (hasDetail) {
+        nav(`/customers/${it.customerId}`)
+        return
+      }
+      try {
+        const r = await openLeadProfile(it.id)
+        if (r?.customer_id) nav(`/customers/${r.customer_id}`)
+      } catch (e) {
+        showToast(e.message || 'Gagal membuka profil prospek', { warn: true })
+      }
     }
     return (
       <div key={it.key} className="cu-row" onClick={onRowClick} role="button" tabIndex={0}>
@@ -343,96 +351,96 @@ export default function Customers() {
     )
   }
 
-const renderGroupCard = (rows) => (
-  <div className="cu-card">
-    {rows.map(renderRow)}
-  </div>
-)
+  const renderGroupCard = (rows) => (
+    <div className="cu-card">
+      {rows.map(renderRow)}
+    </div>
+  )
 
-return (
-  <Screen className="home-screen">
-    <div className="home-page">
-      <div className="home-topbar">
-        <button type="button" className="dots" aria-label="Menu" onClick={() => setSidebarOpen((v) => !v)}>
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
-        </button>
-        <div className="ab-spacer" aria-hidden="true" />
-        <div className="ab-title">Customer</div>
-        <div className="ab-actions">
-          <button type="button" className="ab-icon ab-icon-accent" aria-label="Notifications" onClick={() => nav('/notifications')}>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 8a6 6 0 1112 0c0 7 3 8 3 8H3s3-1 3-8M10 21h4" /></svg>
+  return (
+    <Screen className="home-screen">
+      <div className="home-page">
+        <div className="home-topbar">
+          <button type="button" className="dots" aria-label="Menu" onClick={() => setSidebarOpen((v) => !v)}>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
           </button>
-          <button type="button" className="ab-icon" aria-label="Bantuan" onClick={() => showToast('Bantuan segera hadir', { warn: true })}>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><path d="M9.5 9a2.5 2.5 0 014.8 1c0 1.6-2.3 2-2.3 3.5M12 17h.01" /></svg>
-          </button>
-          <button type="button" className="ab-icon" aria-label="Muat ulang" onClick={load}>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 12a9 9 0 0115-6.7M21 12a9 9 0 01-15 6.7" /><path d="M18 3v4h-4M6 21v-4h4" /></svg>
-          </button>
+          <div className="ab-spacer" aria-hidden="true" />
+          <div className="ab-title">Customer</div>
+          <div className="ab-actions">
+            <button type="button" className="ab-icon ab-icon-accent" aria-label="Notifications" onClick={() => nav('/notifications')}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 8a6 6 0 1112 0c0 7 3 8 3 8H3s3-1 3-8M10 21h4" /></svg>
+            </button>
+            <button type="button" className="ab-icon" aria-label="Bantuan" onClick={() => showToast('Bantuan segera hadir', { warn: true })}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><path d="M9.5 9a2.5 2.5 0 014.8 1c0 1.6-2.3 2-2.3 3.5M12 17h.01" /></svg>
+            </button>
+            <button type="button" className="ab-icon" aria-label="Muat ulang" onClick={load}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 12a9 9 0 0115-6.7M21 12a9 9 0 01-15 6.7" /><path d="M18 3v4h-4M6 21v-4h4" /></svg>
+            </button>
+          </div>
         </div>
-      </div>
 
-      <div className="cu-panel">
-        <div className="cu-search">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#9C9487" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="7" /><path d="M21 21l-4-4" /></svg>
-          <input placeholder="Search by [Name]" value={q} onChange={(e) => setQ(e.target.value)} />
+        <div className="cu-panel">
+          <div className="cu-search">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#9C9487" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="7" /><path d="M21 21l-4-4" /></svg>
+            <input placeholder="Search by [Name]" value={q} onChange={(e) => setQ(e.target.value)} />
+          </div>
+          <div className="cu-toolbar">
+            <button type="button" className="cu-tool-btn" onClick={openFilterSheet}>
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#4B3F2F" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 5h16l-6 8v6l-4-2v-4z" /></svg>
+              Filter
+              {(filterStages.length + filterGroups.length) > 0 && <span className="cu-tool-badge">{filterStages.length + filterGroups.length}</span>}
+            </button>
+            <button type="button" className="cu-tool-btn" onClick={openSortSheet}>
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#4B3F2F" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M7 17V5M3 9l4-4 4 4M17 7v12M21 15l-4 4-4-4" /></svg>
+              Sort
+            </button>
+            <span className="cu-results">{filtered.length} Results</span>
+          </div>
         </div>
-        <div className="cu-toolbar">
-          <button type="button" className="cu-tool-btn" onClick={openFilterSheet}>
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#4B3F2F" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 5h16l-6 8v6l-4-2v-4z" /></svg>
-            Filter
-            {(filterStages.length + filterGroups.length) > 0 && <span className="cu-tool-badge">{filterStages.length + filterGroups.length}</span>}
-          </button>
-          <button type="button" className="cu-tool-btn" onClick={openSortSheet}>
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#4B3F2F" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M7 17V5M3 9l4-4 4 4M17 7v12M21 15l-4 4-4-4" /></svg>
-            Sort
-          </button>
-          <span className="cu-results">{filtered.length} Results</span>
-        </div>
-      </div>
 
-      {loading ? (
-        <div className="loading-center">Memuat…</div>
-      ) : filtered.length === 0 ? (
-        <div className="muted" style={{ fontSize: 13, padding: '8px 2px' }}>Tidak ada customer ditemukan.</div>
-      ) : flatSorted.length > 0 ? (
-        renderGroupCard(flatSorted)
-      ) : (
-        <>
-          {recentItems.length > 0 && (
-            <>
-              <div className="cu-section-cap">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#C9560F" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9" /></svg>
-                Recently Added
+        {loading ? (
+          <div className="loading-center">Memuat…</div>
+        ) : filtered.length === 0 ? (
+          <div className="muted" style={{ fontSize: 13, padding: '8px 2px' }}>Tidak ada customer ditemukan.</div>
+        ) : flatSorted.length > 0 ? (
+          renderGroupCard(flatSorted)
+        ) : (
+          <>
+            {recentItems.length > 0 && (
+              <>
+                <div className="cu-section-cap">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#C9560F" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9" /></svg>
+                  Recently Added
+                </div>
+                {renderGroupCard(recentItems)}
+              </>
+            )}
+            {alphaGroups.map((g) => (
+              <div key={g.letter}>
+                <div className="cu-letter-cap">{g.letter}</div>
+                {renderGroupCard(g.rows)}
               </div>
-              {renderGroupCard(recentItems)}
-            </>
-          )}
-          {alphaGroups.map((g) => (
-            <div key={g.letter}>
-              <div className="cu-letter-cap">{g.letter}</div>
-              {renderGroupCard(g.rows)}
-            </div>
-          ))}
-        </>
-      )}
-      <div style={{ height: 80 }} />
-    </div>
+            ))}
+          </>
+        )}
+        <div style={{ height: 80 }} />
+      </div>
 
-    <div className="cu-fab-wrap">
-      <button type="button" className="cu-fab" aria-label="Tambah customer" onClick={() => nav('/leads/new')}>
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v14M5 12h14" /></svg>
-      </button>
-    </div>
+      <div className="cu-fab-wrap">
+        <button type="button" className="cu-fab" aria-label="Tambah customer" onClick={() => nav('/leads/new')}>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v14M5 12h14" /></svg>
+        </button>
+      </div>
 
-    <Sidebar
-      open={sidebarOpen}
-      onClose={() => setSidebarOpen(false)}
-      onLogout={async () => {
-        if (!confirm('Keluar dari aplikasi?')) return
-        await logout()
-        nav('/login', { replace: true })
-      }}
-    />
-  </Screen>
-)
+      <Sidebar
+        open={sidebarOpen}
+        onClose={() => setSidebarOpen(false)}
+        onLogout={async () => {
+          if (!confirm('Keluar dari aplikasi?')) return
+          await logout()
+          nav('/login', { replace: true })
+        }}
+      />
+    </Screen>
+  )
 }

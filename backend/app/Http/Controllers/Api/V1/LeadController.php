@@ -160,6 +160,23 @@ class LeadController extends Controller
         );
     }
 
+    /** Buka profil prospek: buat Customer dari Lead bila belum ada, lalu kembalikan customer_id. */
+    public function openProfile(Request $request, int $id): JsonResponse
+    {
+        $lead = $this->leadService->find($id);
+        if (! $lead) {
+            return ApiResponse::error('Lead tidak ditemukan', null, 404);
+        }
+
+        if ($request->user()->role === 'sales' && $lead->salesperson_id !== $request->user()->id) {
+            return ApiResponse::error('Tidak berhak membuka lead ini', null, 403);
+        }
+
+        $customer = $this->leadService->ensureCustomer($lead);
+
+        return ApiResponse::success(['customer_id' => $customer->id]);
+    }
+
     public function followup(Request $request, int $id): JsonResponse
     {
         $lead = $this->leadService->find($id);

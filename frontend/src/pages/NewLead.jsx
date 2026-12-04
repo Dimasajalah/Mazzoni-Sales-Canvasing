@@ -3,7 +3,7 @@
 // unggah foto) tidak berubah; tampilan mengikuti dokumen.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { createLead, getCustomerGroups, getTaskSets, uploadLeadPhoto } from '../api'
+import { checkinVisit, createLead, getCustomerGroups, getTaskSets, uploadLeadPhoto } from '../api'
 import { Field } from '../components/Field'
 import LocationPicker from '../components/LocationPicker'
 import { Screen } from '../components/ui'
@@ -309,7 +309,34 @@ export default function NewLead() {
         photoFailed ? 'Lead terdaftar, tetapi foto toko gagal diunggah' : 'Lead berhasil didaftarkan · tugas pertama dibuat',
         photoFailed ? { warn: true } : {},
       )
-      nav('/leads')
+      if (!lead?.id) {
+        nav('/leads')
+        return
+      }
+      const here = coords || finalCoords
+      if (here?.lat != null && here?.lng != null) {
+        try {
+          const visit = await checkinVisit({
+            lead_id: lead.id,
+            latitude: here.lat,
+            longitude: here.lng,
+            accuracy: coords?.accuracy,
+            ...(photos[0] ? { photo: photos[0] } : {}),
+          })
+          const visitId = visit?.id || visit?.visit_id
+          if (visitId) {
+            nav(`/choose-activity/${visitId}`, {
+              replace: true,
+              state: { visitId, visit, lead: visit?.lead || lead, checkedInAt: new Date().toISOString() },
+            })
+            return
+          }
+        } catch (e) {
+          const detail = Object.values(e?.errors || e?.data?.errors || e?.response?.data?.errors || {}).flat()[0]
+          showToast(`Check-in otomatis gagal: ${detail || e?.message || 'tidak diketahui'}`, { warn: true })
+        }
+      }
+      nav('/checkin', { replace: true, state: { leadId: lead.id, lead } })
     } catch (err) {
       saveDraft('lead', { id: client_uuid, client_uuid, payload })
       showToast(offlineSaveMessage(err, 'Lead'), { error: true })
