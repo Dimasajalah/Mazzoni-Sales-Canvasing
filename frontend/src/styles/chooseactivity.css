@@ -45,3 +45,35 @@
 .ca-opt.slim .ca-ic{ width:40px; height:40px; border-radius:10px; }
 .ca-opt.slim .ca-t{ font-size:13px; font-weight:700; }
 .ca-opt.slim .ca-chev{ font-size:18px; }
+/* === Template Figma "08 Pilih Aktivitas Existing 2" === */
+.ca-chip{ height:24px; padding:0 9px; gap:5px; border-radius:12px; background:#EAF3E6; color:#1F8A4C; font-size:11px; font-weight:700; }
+.ca-checkin-banner{ gap:10px; margin:4px 0 24px; background:#EAF3E6; }
+.ca-checkin-ic{ width:30px; height:30px; background:#1F8A4C; }
+.ca-checkin-t{ font-size:12.5px; font-weight:700; color:#1A1F2B; }
+.ca-journey-note{ margin:0 2px 26px; }
+.ca-journey-note-t{ font-size:13px; font-weight:700; line-height:1.5; color:#1A1F2B; margin-bottom:0; }
+.ca-journey-note p{ line-height:1.5; color:#6B7280; }
+.ca-journey-note p strong{ color:#1A1F2B; }
+.ca-opt.slim{ gap:15px; }
+.ca-opt.slim .ca-ic.blue{ background:#EEF2FF; color:#1E4FD6; }
+.ca-opt.slim .ca-ic.violet{ background:#F3EAFB; color:#7C3AED; }
+.ca-opt.slim .ca-chev{ color:#9C9487; }
+.ca-note-bar{ padding:29px 24px 40px; border-top-color:#E9E2D3; }
+.ca-note{ font-size:9.5px; color:#9C9487; }
+/* === Template 100%: header, jarak, kartu === */
+.topbar.ca-top{ height:66px; padding:0 16px; gap:12px; background:#FFFFFF; border-bottom:0; box-sizing:border-box; align-items:center; }
+.topbar.ca-top .back{ width:20px; height:20px; padding:0; border:0; background:none; box-shadow:none; border-radius:0; color:#16222B; display:grid; place-items:center; flex:none; }
+.topbar.ca-top .tt{ padding-bottom:3px; }
+.ca-checkin-banner{ margin-top:7px; border-radius:12px; }
+.ca-checkin-banner.tpl{ margin-bottom:76px; }
+.ca-opt.slim{ border-radius:12px; }
+.ca-opt.slim .ca-t{ color:#1A1F2B; }
+.ca-opt.slim.hot{ min-height:61px; padding-left:15px; gap:12px; }
+.ca-opt.slim .ca-chev{ display:flex; margin-right:3px; }
+/* === Template 100%: geometri header, latar, sisi === */
+.topbar.ca-top{ height:calc(66px + var(--top)); padding:var(--top) 16px 0; margin:calc(-1 * var(--top)) -18px 0; }
+.screen.active-react:has(.ca-top){ background:#FAF7F1; }
+.screen-wrap:has(.ca-top){ background:#FAF7F1; }
+.ca-checkin-banner{ margin-top:18px; }
+.ca-checkin-banner, .ca-journey-note, .ca-opt{ margin-left:-2px; margin-right:-2px; }
+.ca-note-bar{ padding:33px 24px 36px; }

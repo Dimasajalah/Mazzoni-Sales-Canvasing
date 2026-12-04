@@ -105,6 +105,9 @@ export default function ChooseActivity() {
   const keys = task ? (actions.length ? actions : ['conclude']) : []
   const stageKey = !lead?.status_customer || lead.status_customer === 'LEAD' ? 'PROSPEK' : lead.status_customer
   const isProspect = Boolean(lead && task) && stageKey === 'PROSPEK'
+  // Kartu Brand Awareness untuk Prospect: membuka task Brand Awareness (/visit/:id/brand).
+  const isProspectLead = Boolean(lead) && stageKey === 'PROSPEK'
+  const hasBrandTask = Boolean(task?.actions?.includes('brand'))
 
   const hubState = { visitId, visit, customer, lead, distance: visit?.checkin_distance, checkedInAt: visit?.checkin_at }
   const toState =
@@ -128,6 +131,26 @@ export default function ChooseActivity() {
       }
       : null
 
+  const openBrand = () => {
+    if (!hasBrandTask) {
+      showToast('Prospect ini belum punya task Brand Awareness aktif', { warn: true })
+      return
+    }
+    nav(`/visit/${visitId}/brand`, { state: { visit } })
+  }
+
+  const brandCard = (
+    <button type="button" className="ca-opt slim" onClick={openBrand}>
+      <span className="ca-ic blue">
+        <Ic n="tag" />
+      </span>
+      <span>
+        <div className="ca-t">Brand Awareness</div>
+      </span>
+      <span className="ca-chev">›</span>
+    </button>
+  )
+
   const go = async (key) => {
     if (key === 'promo') return nav(`/visit/${visitId}/promo`, { state: { visit } })
     if (!toState) return
@@ -148,15 +171,15 @@ export default function ChooseActivity() {
 
   return (
     <Screen noNav>
-      <div className="topbar">
+      <div className="topbar ca-top">
         <button type="button" className="back" aria-label="Kembali" onClick={() => nav(-1)}>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M15 6l-6 6 6 6" />
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#16222B" strokeWidth="1.67" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M12.5 5l-5 5 5 5" />
           </svg>
         </button>
         <div className="tt" style={{ flex: 1, minWidth: 0 }}>
-          <div>{name}</div>
-          <div className="tt-sub">{subLine}</div>
+          <div style={{ fontSize: 15, fontWeight: 700, color: '#16222B', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{name}</div>
+          <div className="tt-sub" style={{ fontSize: 11, fontWeight: 400, color: '#9C9487' }}>{subLine}</div>
         </div>
         <span className="ca-chip">
           <Ic n="clock" size={12} />
@@ -168,7 +191,7 @@ export default function ChooseActivity() {
         <div className="loading-center">Memuat…</div>
       ) : (
         <>
-          <div className="ca-checkin-banner">
+          <div className={`ca-checkin-banner${isProspectLead ? ' tpl' : ''}`}>
             <span className="ca-checkin-ic">
               <Ic n="check" size={16} />
             </span>
@@ -180,21 +203,21 @@ export default function ChooseActivity() {
             </div>
           </div>
 
-          {lead && task ? (
+          {isProspectLead || (lead && task) ? (
             <div className="ca-journey-note">
               <span className="ca-journey-note-t">Mau ngapain di kunjungan ini?</span>
               <p>
-                Customer ini punya <strong>Journey yang masih jalan</strong> ({isProspect ? 'Prospect' : task.name}) pilih lanjutin
+                Customer ini punya <strong>Journey yang masih jalan</strong> ({isProspect ? 'Prospect' : task?.name || stageLabel || 'Prospect'}) pilih lanjutin
                 Journey, atau tetep bisa kunjungan biasa kalau tujuannya cuma order/bayar/retur.
               </p>
             </div>
           ) : null}
 
-          {isProspect ? (
+          {isProspectLead ? (
             <>
-              <button type="button" className="ca-opt slim" onClick={() => nav(`/visit-mode/${visitId}`, { state: hubState })}>
+              <button type="button" className="ca-opt slim" onClick={() => nav(`/canvassing/${visitId}`)}>
                 <span className="ca-ic blue">
-                  <Ic n="truck" />
+                  <Ic n="cart" size={19} />
                 </span>
                 <span>
                   <div className="ca-t">Canvassing</div>
@@ -202,18 +225,25 @@ export default function ChooseActivity() {
               </button>
               <button type="button" className="ca-opt slim hot" onClick={() => nav(`/leads/${lead.id}/task`)}>
                 <span className="ca-ic violet">
-                  <Ic n="layers" />
+                  <Ic n="box" size={19} />
                 </span>
                 <span>
                   <div className="ca-t">Continue Sales Journey</div>
                 </span>
-                <span className="ca-chev">›</span>
+                <span className="ca-chev">
+                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#9C9487" strokeWidth="1.47" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M6 4l4 4-4 4" />
+                  </svg>
+                </span>
               </button>
             </>
           ) : (
             <>
               {keys.length === 0 ? (
-                <div className="ca-empty">Tidak ada tugas aktif untuk kunjungan ini.</div>
+                <>
+                  <div className="ca-empty">Tidak ada tugas aktif untuk kunjungan ini.</div>
+                  {isProspectLead ? brandCard : null}
+                </>
               ) : (
                 <>
                   {keys.map((k, i) => {
@@ -247,7 +277,7 @@ export default function ChooseActivity() {
                 </button>
               ) : null}
 
-              <button type="button" className="ca-end" onClick={() => nav(`/visit-mode/${visitId}`, { state: hubState })}>
+              <button type="button" className="ca-end" onClick={() => nav(`/canvassing/${visitId}`)}>
                 Selesaikan Kunjungan (Checkout)
               </button>
             </>

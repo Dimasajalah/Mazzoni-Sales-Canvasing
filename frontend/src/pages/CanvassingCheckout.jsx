@@ -2,7 +2,7 @@
 // Mode "Canvassing" generik (beda dari VisitMode.jsx yang jalur Continue Sales Journey) --
 // timeline Activity Canvassing (check-in/order/pembayaran/retur) + Closed Visit, sesuai mockup Figma.
 import { useEffect, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { checkoutVisit, getVisit, getVisitTimeline } from '../api'
 import { Screen } from '../components/ui'
 import { useGeolocation } from '../hooks/useGeolocation'
@@ -12,6 +12,7 @@ import '../styles/canvassingcheckout.css'
 export default function CanvassingCheckout() {
   const { visitId } = useParams()
   const nav = useNavigate()
+  const loc = useLocation()
   const { showToast } = useUi()
   const { coords } = useGeolocation()
   const [visit, setVisit] = useState(null)
@@ -31,7 +32,7 @@ export default function CanvassingCheckout() {
           if (!alive) return
           setVisit(v)
           setItems(t || [])
-          setNotes(v?.notes || '')
+          setNotes(v?.notes || loc.state?.notes || '')
         } catch (e) {
           if (alive) showToast(e.message || 'Gagal memuat kunjungan', { warn: true })
         } finally {
@@ -54,7 +55,7 @@ export default function CanvassingCheckout() {
   const checkout = async () => {
     setBusy(true)
     try {
-      const updated = await checkoutVisit(visitId, { latitude: coords?.lat, longitude: coords?.lng, notes })
+      const updated = await checkoutVisit(visitId, { latitude: coords?.lat, longitude: coords?.lng, notes, visit_result: loc.state?.visit_result || undefined })
       setDone(updated)
     } catch (e) {
       showToast(e.message || 'Checkout gagal', { error: true })
@@ -156,7 +157,7 @@ export default function CanvassingCheckout() {
                     </div>
                     <div className="cvck-item-body">
                       <div className="cvck-item-t">{it.title}</div>
-                      <div className="cvck-item-s">{fmtTime(it.at)} · {it.subtitle}</div>
+                      <div className="cvck-item-s">{[fmtTime(it.at), it.subtitle].filter(Boolean).join(' · ')}</div>
                     </div>
                   </div>
                 )

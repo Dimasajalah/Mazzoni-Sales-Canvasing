@@ -220,7 +220,7 @@ class VisitService
             $start = $visit->checkin_at;
             $end = $visit->checkout_at ?? now();
 
-            foreach (SalesOrder::where('customer_id', $customerId)->whereBetween('created_at', [$start, $end])->with('lines')->get() as $o) {
+            foreach (SalesOrder::where('customer_id', $customerId)->where('salesperson_id', $visit->salesperson_id)->whereBetween('created_at', [$start, $end])->with('lines')->get() as $o) {
                 $items[] = [
                     'kind' => 'order',
                     'title' => 'Order dibuat',
@@ -229,7 +229,7 @@ class VisitService
                 ];
             }
 
-            foreach (Payment::where('customer_id', $customerId)->whereBetween('created_at', [$start, $end])->with('invoice')->get() as $p) {
+            foreach (Payment::where('customer_id', $customerId)->where('salesperson_id', $visit->salesperson_id)->whereBetween('created_at', [$start, $end])->with('invoice')->get() as $p) {
                 $items[] = [
                     'kind' => 'payment',
                     'title' => 'Pembayaran dicatat',
@@ -238,7 +238,7 @@ class VisitService
                 ];
             }
 
-            foreach (ReturnRequest::where('customer_id', $customerId)->whereBetween('created_at', [$start, $end])->with('lines.product')->get() as $r) {
+            foreach (ReturnRequest::where('customer_id', $customerId)->where('salesperson_id', $visit->salesperson_id)->whereBetween('created_at', [$start, $end])->with('lines.product')->get() as $r) {
                 $line = $r->lines->first();
                 $items[] = [
                     'kind' => 'return',
@@ -268,14 +268,15 @@ class VisitService
             $end = $v->checkout_at ?? now();
             $badges = [];
 
-            if ($v->customer_id) {
-                foreach (SalesOrder::where('customer_id', $v->customer_id)->whereBetween('created_at', [$start, $end])->get() as $o) {
+            $cid = $v->customer_id ?? $v->lead?->customer_id;
+            if ($cid) {
+                foreach (SalesOrder::where('customer_id', $cid)->where('salesperson_id', $v->salesperson_id)->whereBetween('created_at', [$start, $end])->get() as $o) {
                     $badges[] = ['label' => "Order {$o->order_number}", 'tone' => 'green'];
                 }
-                foreach (Payment::where('customer_id', $v->customer_id)->whereBetween('created_at', [$start, $end])->get() as $p) {
+                foreach (Payment::where('customer_id', $cid)->where('salesperson_id', $v->salesperson_id)->whereBetween('created_at', [$start, $end])->get() as $p) {
                     $badges[] = ['label' => "Bayar Rp " . number_format((float) $p->amount, 0, ',', '.'), 'tone' => 'green'];
                 }
-                foreach (ReturnRequest::where('customer_id', $v->customer_id)->whereBetween('created_at', [$start, $end])->get() as $r) {
+                foreach (ReturnRequest::where('customer_id', $cid)->where('salesperson_id', $v->salesperson_id)->whereBetween('created_at', [$start, $end])->get() as $r) {
                     $badges[] = ['label' => "Retur {$r->return_number}", 'tone' => 'green'];
                 }
             }

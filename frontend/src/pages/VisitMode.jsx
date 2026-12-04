@@ -1,7 +1,7 @@
 //frontend/src/pages/VisitMode.jsx
 import { useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
-import { checkoutVisit, getVisit } from '../api'
+import { getVisit } from '../api'
 import { Field } from '../components/Field'
 import LeadTaskPanel from '../components/LeadTaskPanel'
 import { Screen, TopBar } from '../components/ui'
@@ -74,28 +74,14 @@ export default function VisitMode() {
     return () => clearInterval(t)
   }, [started])
 
-  const checkout = async () => {
+  // Checkout memakai halaman Canvassing (template 12), lalu layar Kunjungan Selesai.
+  const checkout = () => {
     if (!visitId) {
       showToast('Visit ID tidak ada — kembali ke riwayat', { warn: true })
       nav('/visits', { replace: true })
       return
     }
-    setBusy(true)
-    try {
-      await checkoutVisit(visitId, {
-        latitude: coords?.lat,
-        longitude: coords?.lng,
-        accuracy: coords?.accuracy,
-        visit_result: result,
-        notes,
-      })
-      showToast('Checkout berhasil')
-      nav('/visits', { replace: true })
-    } catch (e) {
-      showToast(e.message || 'Checkout gagal', { error: true })
-    } finally {
-      setBusy(false)
-    }
+    nav(`/canvassing/${visitId}`, { state: { notes, visit_result: result } })
   }
 
   const distance = loc.state?.distance

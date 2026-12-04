@@ -42,7 +42,7 @@ export default function Visits() {
               title={v.customer?.name || v.lead?.business_name || '—'}
               subtitle={`${v.checkin_at || '—'} → … · Belum checkout`}
               right={v.checkin_distance != null ? `${Math.round(v.checkin_distance)} m` : null}
-              onClick={() => nav(`/visit-mode/${v.id}`)}
+              onClick={() => nav(`/canvassing/${v.id}`)}
             />
           ))}
         </>
@@ -70,7 +70,7 @@ export default function Visits() {
             // Sebelumnya baris ini tidak bisa diklik sama sekali — kunjungan yang lupa di-Checkout
             // jadi tidak ada jalan untuk dibuka lagi lewat UI, tertahan selamanya memblokir
             // check-in baru ke lead/customer yang sama ("Ada kunjungan aktif...").
-            onClick={() => nav(`/visit-mode/${v.id}`)}
+            onClick={() => nav(`/canvassing/${v.id}`)}
           />
         ))
       )}
