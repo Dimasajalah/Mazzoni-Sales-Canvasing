@@ -97,24 +97,35 @@ class EpicorPettyCashDashboardSource implements PettyCashDashboardSource
             if (! $this->inMonth($r['PCashDoc_CreateDate'] ?? null, $month)) {
                 continue;
             }
+            if (($r['PCashDoc_Direction'] ?? 'CI') !== 'CI') {
+                continue; // kategori hanya untuk Cash Issue
+            }
             $op = (string) ($r['PCashDoc_OprTypeCode'] ?? '');
             if ($op === '') {
                 continue;
             }
-            // FDD 4.4-B07 / 4.6-B02: Operation Type di luar UD01 masuk ke baris Lain-lain, bukan baris baru.
-            $bucket = isset(self::CATEGORY_DEFS[$op]) ? $op : 'BIAYA LAIN';
-            $totals[$bucket]['doc_count'] = ($totals[$bucket]['doc_count'] ?? 0) + 1;
-            $totals[$bucket]['total'] = ($totals[$bucket]['total'] ?? 0) + (float) ($r['PCashDoc_CashAmt'] ?? 0);
+            $totals[$op]['doc_count'] = ($totals[$op]['doc_count'] ?? 0) + 1;
+            $totals[$op]['total'] = ($totals[$op]['total'] ?? 0) + (float) ($r['PCashDoc_CashAmt'] ?? 0);
         }
 
-        return collect(self::CATEGORY_DEFS)->map(fn($def, $op) => [
-            'operation_type' => $op,
-            'display_name' => $def['display_name'],
-            'icon' => $def['icon'],
-            'sort_order' => $def['sort_order'],
-            'doc_count' => $totals[$op]['doc_count'] ?? 0,
-            'total' => $totals[$op]['total'] ?? 0,
-        ])->sortBy('sort_order')->values()->all();
+        // Daftar kategori = Operation Type Cash Issue yang aktif di desk ini (dibaca dari Epicor), bukan daftar tetap.
+        $types = $this->issueOperationTypes($cashDeskId);
+        foreach (array_keys($totals) as $code) {
+            $types[$code] ??= $code; // dokumen lama dari tipe yang kini dimatikan tetap tampil
+        }
+
+        return collect($types)->map(function ($description, $code) use ($totals) {
+            $def = self::CATEGORY_DEFS[$code] ?? null; // CATEGORY_DEFS kini hanya tampilan khusus (nama/ikon/urutan)
+
+            return [
+                'operation_type' => (string) $code,
+                'display_name' => $def['display_name'] ?? $this->prettyName((string) $description),
+                'icon' => $def['icon'] ?? 'other',
+                'sort_order' => $def['sort_order'] ?? 100,
+                'doc_count' => $totals[$code]['doc_count'] ?? 0,
+                'total' => $totals[$code]['total'] ?? 0,
+            ];
+        })->sortBy([['sort_order', 'asc'], ['display_name', 'asc']])->values()->all();
     }
 
     public function documents(string $salesId, string $month, string $direction, ?string $operationType = null): array
@@ -129,14 +140,7 @@ class EpicorPettyCashDashboardSource implements PettyCashDashboardSource
         if ($direction === 'receipt') {
             $filter .= ' and PCashDoc_Posted eq true'; // FDD 4.5-B07: Cash Receipt wajib Posted
         }
-        if ($operationType === 'BIAYA LAIN') {
-            // FDD 4.6-B02: Lain-lain = kode BIAYA LAIN + semua Operation Type di luar UD01
-            $otherKnown = array_diff(array_keys(self::CATEGORY_DEFS), ['BIAYA LAIN']);
-            $notIn = collect($otherKnown)
-                ->map(fn($op) => "PCashDoc_OprTypeCode ne '" . str_replace("'", "''", $op) . "'")
-                ->implode(' and ');
-            $filter .= " and ({$notIn})";
-        } elseif ($operationType) {
+        if ($operationType) {
             $filter .= " and PCashDoc_OprTypeCode eq '" . str_replace("'", "''", $operationType) . "'";
         }
 
@@ -177,8 +181,8 @@ class EpicorPettyCashDashboardSource implements PettyCashDashboardSource
             return null;
         }
 
-        $code = (string) ($p['OprTypeCode'] ?? '');
-        $op = isset(self::CATEGORY_DEFS[$code]) ? $code : 'BIAYA LAIN'; // sama dengan aturan kategori Lain-lain
+        $op = (string) ($p['OprTypeCode'] ?? '');
+        $desc = $this->issueOperationTypes($cashDeskId)[$op] ?? $op;
         [$comment, $customer] = $this->splitComment((string) ($p['Comment'] ?? ''));
 
         return [
@@ -186,8 +190,8 @@ class EpicorPettyCashDashboardSource implements PettyCashDashboardSource
             'legal_number' => ($p['LegalNumber'] ?? '') !== '' ? $p['LegalNumber'] : null,
             'creation_date' => substr((string) ($p['CreateDate'] ?? ''), 0, 10),
             'operation_type' => $op,
-            'display_name' => self::CATEGORY_DEFS[$op]['display_name'],
-            'icon' => self::CATEGORY_DEFS[$op]['icon'],
+            'display_name' => self::CATEGORY_DEFS[$op]['display_name'] ?? $this->prettyName($desc),
+            'icon' => self::CATEGORY_DEFS[$op]['icon'] ?? 'other',
             'amount' => (float) ($p['CashAmt'] ?? 0),
             'posted' => $this->isPosted(['PCashDoc_Posted' => $p['Posted'] ?? false]),
             'customer' => $customer,
@@ -245,5 +249,66 @@ class EpicorPettyCashDashboardSource implements PettyCashDashboardSource
     private function resolveCashDeskId(string $salesId): ?string
     {
         return \App\Models\SalesCashDeskMap::where('sales_username', $salesId)->where('active', true)->value('cash_desk_id');
+    }
+
+    
+    /**
+     * Operation Type Cash Issue yang aktif untuk desk ini, dari BAQ BMT_PettyCash_OprType (PCashDeskOpr + PCashOprType).
+     * Tipe baru yang di-enable Finance di desk langsung ikut tampil, tanpa ubah kode.
+     *
+     * @return array<string,string> kode => deskripsi
+     */
+    private function issueOperationTypes(string $cashDeskId): array
+    {
+        try {
+            return \Illuminate\Support\Facades\Cache::remember(
+                "ca_opr_types:{$cashDeskId}",
+                (int) config('cash_advance.opr_type_cache_seconds', 60),
+                function () use ($cashDeskId) {
+                    $rows = $this->client->getBaqWithParams((string) config('cash_advance.dashboard_baq.opr_type'), ['CashDeskID' => $cashDeskId]);
+                    $cols = (array) config('cash_advance.opr_type_columns');
+
+                    $out = [];
+                    foreach ($rows as $r) {
+                        $code = (string) $this->pick($r, $cols['code']);
+                        $enabled = $this->pick($r, $cols['enabled']);
+                        $enabledOk = $enabled === null || (is_bool($enabled) ? $enabled : strtolower((string) $enabled) === 'true');
+                        if ($code === '' || (string) $this->pick($r, $cols['direction']) !== 'CI' || ! $enabledOk) {
+                            continue;
+                        }
+                        $out[$code] = (string) $this->pick($r, $cols['description']) ?: $code;
+                    }
+
+                    if ($rows && ! $out) {
+                        \Illuminate\Support\Facades\Log::warning('BAQ Operation Type ada isinya tapi tidak ada kolom yang cocok', ['kolom_dari_epicor' => array_keys($rows[0])]);
+                    }
+
+                    return $out;
+                }
+            );
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Daftar Operation Type dari Epicor gagal dimuat, pakai daftar bawaan', ['error' => $e->getMessage()]);
+
+            return collect(self::CATEGORY_DEFS)->map(fn($d) => $d['display_name'])->all();
+        }
+    }
+
+    private function pick(array $row, array $candidates): mixed
+    {
+        foreach ($candidates as $key) {
+            if (array_key_exists($key, $row)) {
+                return $row[$key];
+            }
+        }
+
+        return null;
+    }
+
+    /** "Biaya Sewa Kendaraaan Sales" -> "Sewa Kendaraaan" (buang awalan "Biaya " dan akhiran " Sales"). */
+    private function prettyName(string $raw): string
+    {
+        $name = trim((string) preg_replace(['/^\s*biaya\s+/i', '/\s+sales\s*$/i'], '', $raw));
+
+        return $name === '' ? $raw : mb_convert_case($name, MB_CASE_TITLE);
     }
 }

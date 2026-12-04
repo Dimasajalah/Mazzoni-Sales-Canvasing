@@ -61,7 +61,18 @@ return [
         'summary' => env('CASH_ADVANCE_SUMMARY_BAQ', 'BMT_PettyCash_Summary'),
         'category' => env('CASH_ADVANCE_CATEGORY_BAQ', 'BMT_PettyCash_Category'),
         'docs' => env('CASH_ADVANCE_DOCS_BAQ', 'BMT_PettyCash_Docs'),
+        'opr_type' => env('CASH_ADVANCE_OPRTYPE_BAQ', 'BMT_PettyCash_OprType'),
     ],
+
+    // Nama kolom BAQ BMT_PettyCash_OprType yang dicoba (berurutan). Nama REST biasanya Tabel_Field.
+    'opr_type_columns' => [
+        'code' => ['PCashDeskOpr_OprTypeCode', 'PCashOprType_OprTypeCode', 'OprTypeCode'],
+        'description' => ['PCashOprType_Description', 'Description'],
+        'direction' => ['PCashOprType_Direction', 'Direction'],
+        'enabled' => ['PCashDeskOpr_OprTypeEnabled', 'OprTypeEnabled'],
+    ],
+    // Operation Type baru di Epicor muncul di app paling lambat sekian detik.
+    'opr_type_cache_seconds' => (int) env('CASH_ADVANCE_OPRTYPE_CACHE', 60),
     // Pembayaran AR (ArPaymentForm) dikirim ke Epicor sebagai Cash Receipt lewat Petty Cash desk sales (Operation Type "Receipt Cust").
     'ar_receipt' => [
         'enabled' => filter_var(env('AR_RECEIPT_EPICOR_SYNC', false), FILTER_VALIDATE_BOOLEAN),
