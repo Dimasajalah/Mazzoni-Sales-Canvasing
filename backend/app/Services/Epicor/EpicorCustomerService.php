@@ -25,7 +25,7 @@ class EpicorCustomerService
         }
 
         $up = fn($v) => mb_strtoupper(trim((string) $v));
-        [$a1, $a2, $a3] = $this->splitAddress((string) $customer->address);
+        [$a1, $a2, $a3] = $this->splitAddress($customer);
 
         $row = array_filter([
             'CustID' => $code,
@@ -70,7 +70,7 @@ class EpicorCustomerService
 
         // Jalur entitas OData (POST .../CustomerSvc/Customers). Terbukti berhasil 4 Des 2026;
         // method GetNewCustomer + Update selalu 500 dari API.
-        $body = ['Company' => (string) config('services.epicor.company')] + $row + ['CustomerType' => 'SUS'];
+        $body = ['Company' => (string) config('services.epicor.company')] + $row + ['CustomerType' => (string) config('epicor_customer.customer_type', 'PRO')];
         $res = $this->client->callService('Erp.BO.CustomerSvc', 'Customers', $body);
 
         $num = (int) ($res['CustNum'] ?? 0);
@@ -100,28 +100,44 @@ class EpicorCustomerService
         ])];
     }
 
-    /** @return array{0:string,1:string,2:string} */
-    private function splitAddress(string $address): array
+    /** @return array{0:string,1:string,2:string} Address1 jalan, Address2 kelurahan, Address3 kecamatan */
+    private function splitAddress(Customer $customer): array
     {
-        $lines = ['', '', ''];
-        $i = 0;
-        foreach (preg_split('/\s+/u', mb_strtoupper(trim($address)), -1, PREG_SPLIT_NO_EMPTY) as $w) {
-            if ($lines[$i] === '') {
-                $lines[$i] = mb_substr($w, 0, self::ADDR_MAX);
-                continue;
+        $parts = [];
+        foreach (explode(',', mb_strtoupper(trim((string) $customer->address))) as $p) {
+            // buang kode plus Google Maps di awal, mis. "6VXP+C3P"
+            $p = trim((string) preg_replace('/^[A-Z0-9]{2,8}\+[A-Z0-9]{2,3}\b[\s,]*/u', '', trim($p)));
+            if ($p !== '') {
+                $parts[] = $p;
             }
-            $try = $lines[$i] . ' ' . $w;
-            if (mb_strlen($try) <= self::ADDR_MAX) {
-                $lines[$i] = $try;
-                continue;
-            }
-            if ($i === 2) {
-                break;
-            }
-            $lines[++$i] = mb_substr($w, 0, self::ADDR_MAX);
         }
 
-        return $lines;
+        $kel = mb_strtoupper(trim((string) ($customer->kelurahan ?? '')));
+        $kec = mb_strtoupper(trim((string) ($customer->kecamatan ?? '')));
+
+        // Format Google: ..., jalan/dusun, kelurahan, KEC. xxx, kabupaten, provinsi kodepos, negara
+        $at = null;
+        foreach ($parts as $i => $p) {
+            if (preg_match('/^(KEC\.?|KECAMATAN)\s+/u', $p)) {
+                $at = $i;
+                break;
+            }
+        }
+        if ($at !== null) {
+            $kecParsed = trim((string) preg_replace('/^(KEC\.?|KECAMATAN)\s+/u', '', $parts[$at]));
+            $kelParsed = $at >= 1 ? $parts[$at - 1] : '';
+            $kec = $kec !== '' ? $kec : $kecParsed;
+            $kel = $kel !== '' ? $kel : $kelParsed;
+            $parts = array_slice($parts, 0, max($at - 1, 0));
+        }
+
+        $max = self::ADDR_MAX;
+
+        return [
+            mb_substr(implode(', ', $parts), 0, $max),
+            mb_substr($kel, 0, $max),
+            mb_substr($kec, 0, $max),
+        ];
     }
 
     private function repCode(Customer $customer): ?string

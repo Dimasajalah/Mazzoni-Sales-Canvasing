@@ -11,4 +11,5 @@ return [
 
     // Plant untuk konteks sesi (header CallSettings), bukan kolom Customer.
     'plant' => env('EPICOR_CUSTOMER_PLANT', 'MfgSys'),
+    'customer_type' => env('EPICOR_CUSTOMER_TYPE', 'PRO'),
 ];
