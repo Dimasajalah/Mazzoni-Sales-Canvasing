@@ -46,7 +46,7 @@ class LeadTask extends Model
             }
             // Pemberian Sample bernomor: GIVESMPL1, GIVESMPL2, ... menurut urutan tugas sampling milik lead yang sama.
             if ($task->code && str_starts_with($task->code, 'GIVESMPL')) {
-                $count = static::where('lead_id', $task->lead_id)->where('pipeline_step', 'sampling')->count();
+                $count = static::where('lead_id', $task->lead_id)->where('code', 'like', 'GIVESMPL%')->count();
                 $task->code = 'GIVESMPL'.($count + 1);
             }
         });

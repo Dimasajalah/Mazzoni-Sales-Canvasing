@@ -159,6 +159,7 @@ class LeadTaskService
             $template = TaskTemplate::where('task_set_id', $lead->task_set_id)
                 ->where('pipeline_step', $nextPipelineStep)
                 ->where('active', true)
+                ->orderBy('seq')
                 ->first();
 
             if (! $template) {

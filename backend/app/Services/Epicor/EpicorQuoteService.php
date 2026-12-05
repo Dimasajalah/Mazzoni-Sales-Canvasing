@@ -14,9 +14,10 @@ class EpicorQuoteService
     /** Marketing Event wajib valid saat Update; 1 = Mandalika pada Campaign DEFAULT (acuan Quote 10021 dan 10022). */
     public const DEFAULT_EVENT_SEQ = 1;
 
-    /** Pemetaan Task Set lokal -> TaskSetID Epicor. Yang tidak terdaftar (mis. B2C) dikerjakan lokal. */
+    /** Pemetaan Task Set lokal -> TaskSetID Epicor. Yang tidak terdaftar dikerjakan lokal. */
     private const TASK_SET_MAP = [
         'B2B' => 'B2B F',
+        'B2C' => 'B2C',
     ];
 
     public function epicorTaskSetFor(?string $localCode): ?string

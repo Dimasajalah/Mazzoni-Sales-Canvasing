@@ -15,10 +15,19 @@ class EpicorTaskService
     /** Kode task lokal -> TaskID Epicor. Task yang belum terdaftar tetap lokal. */
     private const TASK_MAP = [
         'JRNB2B' => 'JB2B',
+        'JB2C' => 'JB2C',
         'BRANDAW' => 'BRANDAW',
+        'VRFKSNOO' => 'VRFKSNOO',
+        'GIVESMPL1' => 'GIVESMPL',
+        'DELSMPL1' => 'DELSMPL1',
+        'FBSMPL1' => 'FBSMPL1',
+        'GIVESMPL2' => 'GIVESMP2',
+        'DELSMPL2' => 'DELSMPL2',
+        'FBSMPL2' => 'FBSMPL2',
         'CREATEQ' => 'CREATEQ',
         'SENDQ' => 'SENDQ',
         'QRSLT' => 'QWIN',
+        'QWIN' => 'QWIN',
     ];
 
     /** Reason Code lokal -> Epicor. Nilai tak terdaftar tidak dikirim. */

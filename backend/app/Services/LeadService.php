@@ -8,6 +8,7 @@ use App\Models\Lead;
 use App\Models\LeadActivity;
 use App\Models\LeadFollowup;
 use App\Models\LeadTask;
+use App\Models\Quote;
 use App\Models\User;
 use App\Support\LeadCodeGenerator;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -359,6 +360,7 @@ class LeadService
         ]);
 
         $lead->update(['customer_id' => $customer->id]);
+        Quote::where('lead_id', $lead->id)->whereNull('customer_id')->update(['customer_id' => $customer->id]);
 
         $this->pushToEpicor($customer);
 
@@ -443,8 +445,80 @@ class LeadService
                     'lead_id' => $id,
                     'error' => $e->getMessage(),
                 ]);
+
+                return;
+            }
+
+            // Customer sudah ada di Epicor: Quote (stage Lead, task pertama sesuai Task Set) ikut dibuat.
+            try {
+                $this->ensureEpicorQuote($l->fresh());
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('Quote Epicor untuk Lead gagal dibuat', [
+                    'lead_id' => $id,
+                    'error' => $e->getMessage(),
+                ]);
             }
         })->afterResponse();
+    }
+
+    /**
+     * Pastikan Lead punya Quote di Epicor (stage Lead, Task Set sesuai pilihan) dan Quote lokal bernomor Epicor.
+     * Idempotent: Lead yang sudah punya nomor Quote Epicor tidak dibuat ulang. Quote lokal yang sudah terbit
+     * tanpa nomor Epicor diberi nomor itu, bukan dibuat ganda. Mengembalikan null bila belum bisa dibuat
+     * (Task Set tanpa padanan di Epicor, customer belum ada di Epicor, atau salesperson tidak ditemukan).
+     */
+    public function ensureEpicorQuote(Lead $lead): ?Quote
+    {
+        $customer = $lead->customer_id ? Customer::find($lead->customer_id) : null;
+        $custId = $customer ? trim((string) $customer->customer_code) : mb_strtoupper(trim((string) $lead->customer_code));
+        $epicorCustNum = $customer ? $customer->epicor_customer_num : $lead->epicor_customer_num;
+
+        if (! $lead->task_set_id || blank($epicorCustNum) || $custId === '') {
+            return null;
+        }
+
+        $existing = Quote::where('lead_id', $lead->id)->latest('id')->first();
+        if ($existing && filled($existing->epicor_quote_num)) {
+            return $existing;
+        }
+
+        $epicorTaskSet = $this->epicorQuotes->epicorTaskSetFor(TaskSet::whereKey($lead->task_set_id)->value('code'));
+        $user = $lead->salesperson_id ? User::find($lead->salesperson_id) : null;
+        if ($epicorTaskSet === null || $user === null) {
+            return null;
+        }
+
+        set_time_limit(240);
+        $epicorQuoteNum = $this->epicorQuotes->createLeadQuote($custId, $epicorTaskSet)['quote_num'];
+
+        if ($existing) {
+            $existing->update(['epicor_quote_num' => $epicorQuoteNum, 'sync_status' => 'SYNCED']);
+            $quote = $existing;
+        } else {
+            $quote = $this->quoteService->create([
+                'lead_id' => $lead->id,
+                'customer_id' => $lead->customer_id,
+                'epicor_quote_num' => $epicorQuoteNum,
+                'sync_status' => 'SYNCED',
+            ], [], $user);
+        }
+
+        try {
+            $repCode = app(\App\Services\Epicor\EpicorSalesRepService::class)->codeForName($user->name);
+            if ($repCode !== null) {
+                app(EpicorQuoteHeaderService::class)->push($quote, ['primary_rep_code' => $repCode]);
+            }
+        } catch (Throwable $e) {
+            Log::warning('Quote Lead: gagal mengisi Primary Salesperson', ['quote' => $epicorQuoteNum, 'error' => $e->getMessage()]);
+        }
+
+        try {
+            app(EpicorQuoteHeaderService::class)->pull($quote);
+        } catch (Throwable $e) {
+            Log::warning('Quote Lead: gagal menarik header Quote dari Epicor', ['quote' => $epicorQuoteNum, 'error' => $e->getMessage()]);
+        }
+
+        return $quote->fresh();
     }
 
     private function nextCustomerCode(): string
