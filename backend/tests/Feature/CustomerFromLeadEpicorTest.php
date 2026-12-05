@@ -90,6 +90,18 @@ class CustomerFromLeadEpicorTest extends TestCase
         $this->assertSame('11.111', $synced->fresh()->npwp);
     }
 
+    public function test_journey_task_set_follows_the_lead_task_set(): void
+    {
+        $this->fakeEpicor(null);
+        $lead = $this->lead(null);
+        $lead->update(['task_set_id' => \App\Models\TaskSet::where('code', 'B2C')->firstOrFail()->id]);
+
+        $customer = app(LeadService::class)->ensureCustomer($lead->fresh());
+
+        $this->assertSame(strtoupper(\App\Models\TaskSet::where('code', 'B2C')->value('name')), $customer->journey_task_set);
+        $this->assertFalse((bool) $customer->is_b2b);
+    }
+
     public function test_lead_links_to_the_customer_already_synced_from_epicor(): void
     {
         $this->fakeEpicor(null);

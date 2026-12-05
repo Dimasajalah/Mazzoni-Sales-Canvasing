@@ -474,7 +474,7 @@ export default function CustomerDetail() {
               <div className="cd-rows">
                 <div>
                   <small>Journey Task Set</small>
-                  <b>{c.is_b2b ? <span className="cd-b2b-badge">B2B</span> : '—'}</b>
+                  <b>{(c.journey_task_set || (c.is_b2b ? 'B2B' : '')) ? <span className="cd-b2b-badge">{c.journey_task_set || 'B2B'}</span> : '—'}</b>
                 </div>
               </div>
             </div>

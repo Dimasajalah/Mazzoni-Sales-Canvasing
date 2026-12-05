@@ -124,6 +124,10 @@ class LeadService
             'client_uuid' => $data['client_uuid'] ?? (string) Str::uuid(),
         ]);
 
+        if ($customerFields !== []) {
+            $this->fillCustomerFromLead($customer, $lead->load('taskSet'));
+        }
+
         LeadActivity::create([
             'lead_id' => $lead->id,
             'user_id' => $user->id,
@@ -409,6 +413,12 @@ class LeadService
             if (blank($customer->{$col}) && filled($value)) {
                 $changes[$col] = $value;
             }
+        }
+        // Journey Task Set mengikuti pilihan B2B/B2C saat New Lead / Create Opportunity.
+        $setName = strtoupper(trim((string) $lead->taskSet?->name));
+        if (in_array($setName, ['B2B', 'B2C'], true) && $customer->journey_task_set !== $setName) {
+            $changes['journey_task_set'] = $setName;
+            $changes['is_b2b'] = $setName === 'B2B';
         }
         if (isset($changes['store_photo_path']) && blank($customer->store_photo_taken_at)) {
             $changes['store_photo_taken_at'] = $lead->updated_at ?? now();
