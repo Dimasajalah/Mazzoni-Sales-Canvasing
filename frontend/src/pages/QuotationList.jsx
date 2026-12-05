@@ -77,7 +77,7 @@ export default function QuotationList() {
       ; (async () => {
         try {
           // Daftar sudah membawa total, nama customer/lead, dan lines_count, jadi tidak perlu getQuote per baris.
-          const named = listOf(await getQuotes({}))
+          const named = listOf(await getQuotes({ per_page: 500 })).filter((x) => x.epicor_quote_num)
           if (alive) setQuotes(named)
         } catch (e) {
           if (alive) showToast(e.message || 'Gagal memuat Quotation', { warn: true })
