@@ -50,6 +50,27 @@ class EpicorCekTaskSet extends Command
                     ! empty($t['Complete']) ? 'ya' : 'tidak',
                     $t['TaskSetID'] ?? '-'
                 ));
+
+                if (! empty($t['Complete'])) {
+                    try {
+                        $row = $client->callService('Erp.BO.TaskSvc', 'GetByID', [
+                            'relatedToFile' => 'QuoteHed',
+                            'key1' => (string) $quote,
+                            'key2' => '',
+                            'key3' => '',
+                            'taskID' => (string) ($t['TaskID'] ?? ''),
+                            'taskSeqNum' => (int) ($t['TaskSeqNum'] ?? 0),
+                        ])['returnObj']['Task'][0] ?? [];
+                        $this->line(sprintf(
+                            '      conclusion=%s reason=%s status=%s',
+                            $row['Conclusion'] ?? '-',
+                            $row['ReasonCode'] ?? '-',
+                            $row['StatusCode'] ?? '-'
+                        ));
+                    } catch (Throwable $e) {
+                        $this->line('      conclusion/reason tidak terbaca: ' . $e->getMessage());
+                    }
+                }
             }
         }
 
