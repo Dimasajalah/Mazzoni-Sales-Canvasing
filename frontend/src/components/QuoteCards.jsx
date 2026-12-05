@@ -229,7 +229,7 @@ export default function QuoteCards({ quote, lead, onSaved }) {
         <button
           type="button"
           className="qd-back"
-          onClick={() => (window.history.state?.idx > 0 ? nav(-1) : nav(`/leads/${quote.lead_id}/task`, { replace: true }))}
+          onClick={() => nav(`/leads/${quote.lead_id}/task`, { replace: true })}
         >
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1E4FD6" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
           <span className="qd-back-t">

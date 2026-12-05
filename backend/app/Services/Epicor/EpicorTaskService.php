@@ -68,9 +68,18 @@ class EpicorTaskService
                 'absolutePage' => 1,
             ])['returnObj']['TaskList'] ?? [];
 
-            $row = collect($list)->first(fn($t) => ($t['TaskID'] ?? null) === $epicorTaskId && empty($t['Complete']));
+            $same = collect($list)->filter(fn($t) => ($t['TaskID'] ?? null) === $epicorTaskId);
+            $row = $same->first(fn($t) => empty($t['Complete']));
             if (! $row) {
-                throw new \RuntimeException("Task {$epicorTaskId} belum ada atau sudah selesai di Epicor Quote {$quoteNum}.");
+                if ($same->isNotEmpty()) {
+                    // Sudah selesai di Epicor (mis. percobaan sebelumnya sukses di Epicor tapi gagal disimpan lokal):
+                    // jangan error, biarkan penyimpanan lokal menyusul supaya keduanya sama lagi.
+                    Log::warning('Save Task: Task sudah selesai di Epicor, lanjut simpan lokal', ['quote' => $quoteNum, 'task' => $epicorTaskId]);
+
+                    return;
+                }
+
+                throw new \RuntimeException("Task {$epicorTaskId} belum ada di Epicor Quote {$quoteNum}.");
             }
 
             $keys = [
