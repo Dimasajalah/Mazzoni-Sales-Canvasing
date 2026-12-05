@@ -4,6 +4,9 @@ import { loadGoogleMaps } from './googleMaps'
 
 const cache = new Map()
 
+const PLUS_CODE_RE = /^[23456789CFGHJMPQRVWX]{2,8}\+[23456789CFGHJMPQRVWX]{2,3}(?=[\s,]|$)[\s,]*/
+export const stripPlusCode = (s) => String(s || '').replace(PLUS_CODE_RE, '').trim()
+
 const part = (components, type) => components.find((c) => c.types?.includes(type))?.long_name || ''
 
 /**
@@ -57,7 +60,7 @@ export async function searchAddress(query, { limit = 6 } = {}) {
 
   const results = await geocode({ address: q, componentRestrictions: { country: 'ID' } })
   const out = results.slice(0, limit).map((r) => ({
-    label: r.formatted_address,
+    label: stripPlusCode(r.formatted_address), 
     lat: r.geometry.location.lat(),
     lng: r.geometry.location.lng(),
     ...pickGoogleComponents(r.address_components),
@@ -72,7 +75,7 @@ export async function reverseGeocode(lat, lng) {
   if (cache.has(key)) return cache.get(key)
 
   const results = (await geocode({ location: { lat, lng } })).filter((r) => !r.types?.includes('plus_code'))
-  const out = { label: results[0]?.formatted_address || '', ...mergeComponents(results) }
+  const out = { label: stripPlusCode(results[0]?.formatted_address), ...mergeComponents(results) }
   cache.set(key, out)
   return out
 }
