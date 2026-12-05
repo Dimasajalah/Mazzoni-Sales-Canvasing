@@ -121,6 +121,9 @@ class LeadTaskService
             $this->assertPartsRegistered($lead);
         }
 
+        // Epicor dulu, di luar transaksi database (panggilan HTTP lambat jangan menahan kunci SQLite).
+        $this->pushTaskToEpicor($task, $conclusion, $data['remark'] ?? null, $data['reason_code'] ?? null, $data['task_status'] ?? null, null, (bool) ($data['create_order'] ?? false), $data['sales_rep_code'] ?? null);
+
         return DB::transaction(function () use ($task, $lead, $conclusion, $actor, $data) {
             $this->finishTask($task, $conclusion, $data['remark'] ?? null, $data['reason_code'] ?? null, $data['task_status'] ?? null, null, (bool) ($data['create_order'] ?? false), $data['sales_rep_code'] ?? null);
             if ($conclusion === 'WIN') {
@@ -145,6 +148,8 @@ class LeadTaskService
         if (! $task->isOpen() || $lead->win_loss !== 'OPEN') {
             return; // sudah diselesaikan/ditutup sebelumnya -> diamkan (idempotent)
         }
+
+        $this->pushTaskToEpicor($task, $conclusion === 'LOSE' ? 'LOSE' : 'NEXT', null, $reasonCode);
 
         DB::transaction(function () use ($task, $lead, $conclusion, $reasonCode, $actor, $nextPipelineStep) {
             if ($conclusion === 'LOSE') {
@@ -293,6 +298,8 @@ class LeadTaskService
             ]);
         }
 
+        $this->pushTaskToEpicor($task, 'NEXT', $data['remark'] ?? null, $data['reason_code'] ?? null, $data['task_status'] ?? null, $template);
+
         DB::transaction(function () use ($task, $lead, $template, $actor, $data) {
             $this->finishTask($task, 'NEXT', $data['remark'] ?? null, $data['reason_code'] ?? null, $data['task_status'] ?? null, $template);
 
@@ -323,10 +330,23 @@ class LeadTaskService
         return $task->fresh();
     }
 
+    /** Task yang sudah dikirim ke Epicor dalam proses ini (id task), supaya tidak dikirim dua kali. */
+    private array $pushedToEpicor = [];
+
+    private function pushTaskToEpicor(LeadTask $task, string $conclusion, ?string $remark, ?string $reasonCode = null, ?string $taskStatus = null, ?TaskTemplate $nextTemplate = null, bool $createOrder = false, ?string $salesRepCode = null): void
+    {
+        if (isset($this->pushedToEpicor[$task->id])) {
+            return;
+        }
+
+        app(EpicorTaskService::class)->completeForLeadTask($task, $conclusion, $reasonCode, $taskStatus, $remark, $nextTemplate?->code, $createOrder, $salesRepCode);
+        $this->pushedToEpicor[$task->id] = true;
+    }
+
     private function finishTask(LeadTask $task, string $conclusion, ?string $remark, ?string $reasonCode = null, ?string $taskStatus = null, ?TaskTemplate $nextTemplate = null, bool $createOrder = false, ?string $salesRepCode = null): void
     {
         // FDD 4.4 B09: Task diselesaikan di Epicor dulu; bila gagal, penyimpanan lokal ikut dibatalkan.
-        app(EpicorTaskService::class)->completeForLeadTask($task, $conclusion, $reasonCode, $taskStatus, $remark, $nextTemplate?->code, $createOrder, $salesRepCode);
+        $this->pushTaskToEpicor($task, $conclusion, $remark, $reasonCode, $taskStatus, $nextTemplate, $createOrder, $salesRepCode);
         $task->update([
             'status' => LeadTask::DONE,
             'conclusion' => $conclusion,
