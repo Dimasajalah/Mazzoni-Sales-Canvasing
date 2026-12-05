@@ -1,12 +1,13 @@
 //frontend/src/pages/Checkin.jsx
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { checkinVisit, getCustomer, getCustomers, getLead } from '../api'
+import { checkinVisit, getCustomer, getCustomers, getLead, getLeads, getVisits } from '../api'
 import CheckinMap from '../components/CheckinMap'
 import { Screen, TopBar } from '../components/ui'
 import { useUi } from '../context/UiContext'
 import { useGeolocation } from '../hooks/useGeolocation'
 import { haversineMeters, initials, listOf } from '../lib/format'
+import '../styles/customers.css'
 
 const RADIUS = 150
 
@@ -17,16 +18,89 @@ const gpsMessage = (e) =>
       ? 'GPS terlalu lama merespons. Coba lagi di tempat terbuka.'
       : 'Lokasi tidak bisa diambil. Pastikan GPS aktif.'
 
+// Aturan "sudah check-in": ada kunjungan pada hari ini (tanggal lokal perangkat).
+// Ubah fungsi ini bila tim functional memutuskan arti lain (mis. belum pernah check-in sama sekali).
+const isToday = (iso) => {
+  const d = iso ? new Date(iso) : null
+  return !!d && !Number.isNaN(d.getTime()) && d.toDateString() === new Date().toDateString()
+}
+
+/** Customer (hasil sync Epicor) dan lead yang belum punya kunjungan hari ini dan tidak punya kunjungan yang masih terbuka.
+ *  Customer yang sudah tertaut ke sebuah lead hanya tampil lewat lead-nya, sama seperti halaman Customers. */
+function buildTargets(visits, openVisits, leads, customers) {
+  const busy = new Set()
+  visits.filter((v) => isToday(v.checkin_at)).concat(openVisits).forEach((v) => {
+    if (v.lead_id) busy.add(`l${v.lead_id}`)
+    if (v.customer_id) busy.add(`c${v.customer_id}`)
+  })
+  const linked = new Set(leads.map((l) => l.customer_id).filter(Boolean))
+  const rows = [
+    ...leads.map((l) => ({
+      key: `l${l.id}`,
+      kind: 'lead',
+      id: l.id,
+      name: l.business_name || '—',
+      meta: [[l.city, l.province].filter(Boolean).join(', '), l.business_type].filter(Boolean).join(' · '),
+      data: l,
+      seen: [`l${l.id}`, l.customer_id ? `c${l.customer_id}` : null],
+    })),
+    ...customers.filter((c) => !linked.has(c.id)).map((c) => ({
+      key: `c${c.id}`,
+      kind: 'customer',
+      id: c.id,
+      name: c.name || '—',
+      meta: [[c.city, c.province].filter(Boolean).join(', '), c.customer_group || c.grade].filter(Boolean).join(' · '),
+      data: c,
+      seen: [`c${c.id}`],
+    })),
+  ]
+  return rows.filter((r) => !r.seen.some((k) => k && busy.has(k))).sort((a, b) => a.name.localeCompare(b.name))
+}
+
+/** Isi lembar "Pilih customer": semua target yang belum check-in, dengan pencarian nama. */
+function TargetPicker({ items, onPick }) {
+  const [q, setQ] = useState('')
+  const needle = q.trim().toLowerCase()
+  const shown = items.filter((r) => !needle || r.name.toLowerCase().includes(needle))
+  return (
+    <div>
+      <div className="cu-search" style={{ margin: '0 0 10px' }}>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#9C9487" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="7" /><path d="M21 21l-4-4" /></svg>
+        <input placeholder="Search by [Name]" value={q} onChange={(e) => setQ(e.target.value)} />
+      </div>
+      <div className="cu-card" style={{ margin: 0, maxHeight: '55vh', overflowY: 'auto' }}>
+        {shown.length === 0 ? (
+          <div className="muted" style={{ fontSize: 13, padding: '12px 0' }}>Tidak ada customer ditemukan.</div>
+        ) : (
+          shown.map((r) => (
+            <div key={r.key} className="cu-row" role="button" tabIndex={0} onClick={() => onPick(r)}>
+              <div className="cu-row-main">
+                <span className="cu-name">{r.name}</span>
+                <span className="cu-meta">{r.meta || '—'}</span>
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+    </div>
+  )
+}
+
 export default function Checkin() {
   const loc = useLocation()
   const nav = useNavigate()
-  const { showToast } = useUi()
+  const { showToast, openSheet, closeSheet } = useUi()
   const { coords, refresh, loading: gpsLoading } = useGeolocation()
 
-  const leadId = loc.state?.leadId || null
+  const stateLeadId = loc.state?.leadId || null
+  const stateCustomerId = loc.state?.customerId || null
+  const fixedTarget = !!stateLeadId || !!stateCustomerId
+  // Tanpa target dari halaman sebelumnya, target dipilih dari daftar "belum check-in".
+  const [pick, setPick] = useState(null)
+  const [targets, setTargets] = useState(null)
+  const leadId = stateLeadId || (pick?.kind === 'lead' ? pick.id : null)
+  const customerId = stateCustomerId ? String(stateCustomerId) : pick?.kind === 'customer' ? String(pick.id) : ''
   const [lead, setLead] = useState(loc.state?.lead || null)
-  const [customers, setCustomers] = useState([])
-  const [customerId, setCustomerId] = useState(loc.state?.customerId || '')
   const [busy, setBusy] = useState(false)
   const [photo, setPhoto] = useState(null)
   const [successInfo, setSuccessInfo] = useState(null)
@@ -46,36 +120,40 @@ export default function Checkin() {
   const [fixedCustomer, setFixedCustomer] = useState(null)
 
   useEffect(() => {
-    if (leadId) {
-      if (!lead) getLead(leadId).then(setLead).catch((e) => showToast(e.message, { warn: true }))
+    if (stateLeadId) {
+      if (!lead) getLead(stateLeadId).then(setLead).catch((e) => showToast(e.message, { warn: true }))
       return
     }
     // customerId sudah ditentukan dari halaman sebelumnya -> ambil langsung by ID,
     // jangan cari di daftar paginated (bisa meleset kalau customer tidak ada di halaman pertama).
-    if (loc.state?.customerId) {
-      setCustomerId(String(loc.state.customerId))
-      getCustomer(loc.state.customerId).then(setFixedCustomer).catch((e) => showToast(e.message, { warn: true }))
+    if (stateCustomerId) {
+      getCustomer(stateCustomerId).then(setFixedCustomer).catch((e) => showToast(e.message, { warn: true }))
       return
     }
-    getCustomers({})
-      .then((d) => {
-        const list = listOf(d)
-        setCustomers(list)
-        if (!customerId && list[0]) setCustomerId(String(list[0].id))
-      })
-      .catch((e) => showToast(e.message, { warn: true }))
+    let alive = true
+    const safe = (p) => p.catch((e) => { showToast(e.message || 'Gagal memuat daftar customer', { warn: true }); return null })
+    Promise.all([
+      safe(getVisits({ per_page: 100 })),
+      safe(getVisits({ open: 1 })),
+      safe(getLeads({ per_page: 100 })),
+      safe(getCustomers({ per_page: 500 })),
+    ]).then(([v, o, l, c]) => {
+      if (alive) setTargets(buildTargets(listOf(v), listOf(o), listOf(l), listOf(c)))
+    })
+    return () => { alive = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [leadId])
+  }, [stateLeadId, stateCustomerId])
 
   useEffect(() => {
     refresh().catch(() => { })
   }, [refresh])
 
   const customer = useMemo(
-    () => (leadId ? null : fixedCustomer || customers.find((c) => String(c.id) === String(customerId))),
-    [leadId, customers, customerId, fixedCustomer],
+    () => (leadId ? null : fixedCustomer || (pick?.kind === 'customer' ? pick.data : null)),
+    [leadId, fixedCustomer, pick],
   )
-  const target = leadId ? lead : customer
+  const leadObj = stateLeadId ? lead : pick?.kind === 'lead' ? pick.data : null
+  const target = leadId ? leadObj : customer
 
   const dist = useMemo(() => {
     if (!coords || !target?.latitude) return null
@@ -114,13 +192,13 @@ export default function Checkin() {
       }
 
       const visitId = visit?.id || visit?.visit_id
-      const returning = Boolean(visit?.lead || lead)
+      const returning = Boolean(visit?.lead || leadObj)
       const navTarget = returning ? `/choose-activity/${visitId}` : `/visit-mode/${visitId}`
       const navState = {
         visitId,
         visit,
         customer,
-        lead: visit?.lead || lead,
+        lead: visit?.lead || leadObj,
         distance: visit?.distance ?? dist,
         checkedInAt: new Date().toISOString(),
       }
@@ -134,38 +212,54 @@ export default function Checkin() {
     }
   }
 
-  const fixedTarget = !!leadId || !!loc.state?.customerId
   const matched = dist != null && !far
-  const targetName = leadId ? lead?.business_name : customer?.name
+  const targetName = leadId ? leadObj?.business_name : customer?.name
   const targetType = target?.business_type || target?.customer_group
   const targetCity = [target?.city, target?.province].filter(Boolean).join(', ')
   const targetAddress = target?.address || [targetType, targetCity].filter(Boolean).join(' · ')
   const ready = !!coords && !!target && !far && !!photo
+
+  const openPicker = () => {
+    if (!targets) {
+      showToast('Daftar customer masih dimuat', { warn: true })
+      return
+    }
+    openSheet(
+      `Pilih customer · belum check-in (${targets.length})`,
+      <TargetPicker
+        items={targets}
+        onPick={(r) => {
+          setPick(r)
+          setPhoto(null)
+          closeSheet()
+        }}
+      />,
+    )
+  }
 
   return (
     <>
       <Screen noNav>
         <TopBar title="Sales Visit" />
 
-        {!fixedTarget && (
-          <div className="field">
-            <label>Customer</label>
-            <select value={customerId} onChange={(e) => setCustomerId(e.target.value)}>
-              {customers.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
-
-        <div className="ck-cust-card">
+        <div
+          className="ck-cust-card"
+          {...(!fixedTarget ? { role: 'button', tabIndex: 0, onClick: openPicker, style: { cursor: 'pointer' } } : {})}
+        >
           <span className="ck-cust-av">{initials(targetName || '?')}</span>
           <div className="ck-cust-body">
-            <div className="ck-cust-name">{targetName || 'Memuat…'}</div>
-            <div className="ck-cust-addr">{targetAddress || '—'}</div>
+            <div className="ck-cust-name">
+              {targetName || (fixedTarget || targets === null ? 'Memuat…' : 'Pilih customer')}
+            </div>
+            <div className="ck-cust-addr">
+              {targetAddress || (!fixedTarget && targets ? `Ketuk untuk memilih (${targets.length} belum check-in)` : '—')}
+            </div>
           </div>
+          {!fixedTarget && (
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#6B7280" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M6 9l6 6 6-6" />
+            </svg>
+          )}
         </div>
 
         <div className="ck-status-card">

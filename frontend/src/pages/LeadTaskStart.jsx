@@ -5,6 +5,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { getLead, getLeadTasksOf, getTaskSets, getVisits } from '../api'
+import { hasCheckinToday } from '../lib/visitCheck'
 import BrandAwarenessForm from '../components/BrandAwarenessForm'
 import { JourneyTaskInfoCard } from '../components/JourneyTaskInfoCard'
 import JourneyQuoteCard from '../components/JourneyQuoteCard'
@@ -88,15 +89,17 @@ export default function LeadTaskStart() {
   useEffect(() => {
     if (!lead?.id || !needCheckin) { setCheckedIn(undefined); return undefined }
     let alive = true
-    const today = new Date().toDateString()
-    getVisits({ lead_id: lead.id })
-      .then((r) => {
+    Promise.all([
+      getVisits({ lead_id: lead.id }),
+      lead.customer_id ? getVisits({ customer_id: lead.customer_id }) : Promise.resolve(null),
+    ])
+      .then(([a, b]) => {
         if (!alive) return
-        setCheckedIn(listOf(r).some((v) => String(v.lead_id) === String(lead.id) && v.checkin_at && new Date(v.checkin_at).toDateString() === today))
+        setCheckedIn(hasCheckinToday([...listOf(a), ...listOf(b)], lead))
       })
       .catch(() => { if (alive) setCheckedIn(false) })
     return () => { alive = false }
-  }, [lead?.id, needCheckin])
+  }, [lead?.id, lead?.customer_id, needCheckin])
 
   // Thumb scroll bar buatan sendiri (Figma 48: 4 x 202,12 px, jalur 4px di antara header dan bar Save). Scroll bar bawaan disembunyikan di journeytaskinfo.css.
   const scrollRef = useRef(null)
