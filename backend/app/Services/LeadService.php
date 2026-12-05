@@ -330,6 +330,18 @@ class LeadService
 
         $a = $lead->getAttributes();
 
+        // Customer ini sudah ada di aplikasi (mis. dibawa sync Epicor 30 menit) -> tautkan, jangan buat duplikat.
+        if (filled($a['epicor_customer_num'] ?? null)) {
+            $existing = Customer::where('epicor_customer_num', (string) $a['epicor_customer_num'])->orderBy('id')->first();
+
+            if ($existing) {
+                $lead->update(['customer_id' => $existing->id]);
+                Quote::where('lead_id', $lead->id)->whereNull('customer_id')->update(['customer_id' => $existing->id]);
+
+                return $existing;
+            }
+        }
+
         // Kode = Customer Code dari form New Lead, sekaligus CustID di Epicor (maks. 10 karakter).
         // Kalau kosong, kepanjangan, atau sudah dipakai, pakai kode sementara; pengiriman ke Epicor
         // akan berstatus FAILED dan perlu dibereskan manual.

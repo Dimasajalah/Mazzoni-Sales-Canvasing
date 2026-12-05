@@ -62,6 +62,19 @@ class CustomerFromLeadEpicorTest extends TestCase
         $this->assertSame('9999', $customer->nik_pic);
     }
 
+    public function test_lead_links_to_the_customer_already_synced_from_epicor(): void
+    {
+        $this->fakeEpicor(null);
+        $synced = Customer::create(['customer_code' => 'TKMAJU01', 'name' => 'TOKO MAJU', 'epicor_customer_num' => '17958', 'sync_status' => 'SYNCED', 'active' => true]);
+        $lead = $this->lead('17958');
+
+        $customer = app(LeadService::class)->ensureCustomer($lead);
+
+        $this->assertSame($synced->id, $customer->id);
+        $this->assertSame($synced->id, $lead->fresh()->customer_id);
+        $this->assertSame(1, Customer::count());
+    }
+
     public function test_epicor_payload_carries_the_nik(): void
     {
         $rep = Mockery::mock(EpicorSalesRepService::class);
