@@ -109,8 +109,11 @@ class EpicorTaskService
                 if (filled($salesRepCode)) {
                     $ds['Task'][0]['SalesRepCode'] = $salesRepCode;
                 }
-            } elseif (isset(self::REASON_MAP[$reasonCode])) {
-                $ds['Task'][0]['ReasonCode'] = self::REASON_MAP[$reasonCode];
+            } elseif (filled($reasonCode)) {
+                $code = self::REASON_MAP[$reasonCode] ?? $reasonCode;
+                if (isset(self::REASON_MAP[$reasonCode]) || app(EpicorReasonService::class)->isValid('NEXT', $code)) {
+                    $ds['Task'][0]['ReasonCode'] = $code;
+                }
             }
             if (in_array($taskStatus, self::STATUS_VALID, true)) {
                 $ds['Task'][0]['StatusCode'] = $taskStatus;

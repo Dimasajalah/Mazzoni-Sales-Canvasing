@@ -14,7 +14,7 @@ class TaskReasonController extends Controller
     public function index(Request $request, EpicorReasonService $reasons): JsonResponse
     {
         $conclusion = strtoupper((string) $request->query('conclusion'));
-        abort_unless(in_array($conclusion, ['WIN', 'LOSE'], true), 422, 'conclusion harus WIN atau LOSE.');
+        abort_unless(in_array($conclusion, ['NEXT', 'WIN', 'LOSE'], true), 422, 'conclusion harus NEXT, WIN atau LOSE.');
 
         try {
             return response()->json(['data' => $reasons->forConclusion($conclusion)]);

@@ -5,8 +5,8 @@
 // hideComment: halaman yang menaruh Comment di tempat lain (mis. Visit Notes) menyembunyikan kotak ini;
 // nilainya tetap tc.comment dan ikut terkirim sebagai remark.
 // footer: isi tambahan di dalam kartu, di bawah Comment (mis. catatan + tombol Create Order di Task Journey).
-import { useEffect, useState } from 'react'
-import { getTaskTemplates } from '../api'
+import { useEffect, useMemo, useState } from 'react'
+import { getTaskReasons, getTaskTemplates } from '../api'
 import { stageCode } from '../lib/stageCode'
 import { REASON_CODES } from './ConclusionFields'
 import { Field } from './Field'
@@ -39,7 +39,21 @@ const DEFAULT_REASONS = Object.fromEntries(
  */
 export function useTaskCompletion(task, lead, config = {}) {
   const conclusions = config.conclusions || (task?.is_closing ? ['WIN', 'LOSE'] : ['NEXT', 'WIN', 'LOSE'])
-  const reasons = config.reasons || DEFAULT_REASONS
+  const [epicorReasons, setEpicorReasons] = useState(null)
+  useEffect(() => {
+    let alive = true
+    const rows = (r) => (Array.isArray(r) ? r : r?.data || [])
+    Promise.all([getTaskReasons('NEXT'), getTaskReasons('WIN'), getTaskReasons('LOSE')])
+      .then(([n, w, l]) => alive && setEpicorReasons({ NEXT: rows(n), WIN: rows(w), LOSE: rows(l) }))
+      .catch(() => {})
+    return () => {
+      alive = false
+    }
+  }, [])
+  const reasons = useMemo(() => {
+    const base = config.reasons || DEFAULT_REASONS
+    return epicorReasons ? { ...base, ...epicorReasons } : base
+  }, [config.reasons, epicorReasons])
   const statuses = config.statuses || ['Process', 'WaitCust', 'Hold', 'In Progress']
   const firstReason = (c) => reasons[c]?.[0]?.value ?? ''
 
@@ -53,6 +67,14 @@ export function useTaskCompletion(task, lead, config = {}) {
   const [defaultNext, setDefaultNext] = useState('')
   const [comment, setComment] = useState(task?.remark || '')
   const [loadingTpl, setLoadingTpl] = useState(false)
+
+  useEffect(() => {
+    if (!epicorReasons || !reasonCode) return
+    if (!(reasons[conclusion] || []).some((r) => r.value === reasonCode)) {
+      setReasonCode(emptyStart ? '' : firstReason(conclusion))
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [epicorReasons])
 
   const setConclusion = (c) => {
     setConclusionRaw(c)
