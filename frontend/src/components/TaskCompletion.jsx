@@ -11,6 +11,8 @@ import { stageCode } from '../lib/stageCode'
 import { REASON_CODES } from './ConclusionFields'
 import { Field } from './Field'
 
+const LEGACY_REASON = { TRTK: 'TERTARIK', Tertarik: 'TERTARIK' }
+
 const CONCLUSION_LABEL = { NEXT: 'Next', WIN: 'Win', LOSE: 'Lose' }
 
 // Bawaan = kode alasan lama (supaya form yang belum dipindah tidak berubah perilakunya).
@@ -52,7 +54,11 @@ export function useTaskCompletion(task, lead, config = {}) {
   }, [])
   const reasons = useMemo(() => {
     const base = config.reasons || DEFAULT_REASONS
-    return epicorReasons ? { ...base, ...epicorReasons } : base
+    if (!epicorReasons) return base
+    const first = (base.NEXT?.[0]?.value || '').toString()
+    const top = LEGACY_REASON[first] || first
+    const next = [...epicorReasons.NEXT].sort((a, b) => (b.value === top) - (a.value === top))
+    return { ...base, ...epicorReasons, NEXT: next }
   }, [config.reasons, epicorReasons])
   const statuses = config.statuses || ['Process', 'WaitCust', 'Hold', 'In Progress']
   const firstReason = (c) => reasons[c]?.[0]?.value ?? ''
