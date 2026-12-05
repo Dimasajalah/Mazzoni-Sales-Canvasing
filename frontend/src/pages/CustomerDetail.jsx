@@ -459,13 +459,20 @@ export default function CustomerDetail() {
               </div>
               <div className="cd-photo-label">Store Photo</div>
               {c.store_photo_path ? (
-                <div className="cd-photo-chip">
-                  <span className="cd-photo-icon"><Ic n="camera" size={16} color="#1E4FD6" /></span>
-                  <div>
-                    <b>Foto toko tersimpan</b>
-                    <span>{c.store_photo_taken_at ? `diambil ${fmtStamp(c.store_photo_taken_at).split(',')[0]}` : ''}</span>
+                <>
+                  <div className="cd-photo-chip">
+                    <span className="cd-photo-icon"><Ic n="camera" size={16} color="#1E4FD6" /></span>
+                    <div>
+                      <b>Foto toko tersimpan</b>
+                      <span>{c.store_photo_taken_at ? `diambil ${fmtStamp(c.store_photo_taken_at).split(',')[0]}` : ''}</span>
+                    </div>
                   </div>
-                </div>
+                  {c.store_photo_url && (
+                    <a href={c.store_photo_url} target="_blank" rel="noreferrer">
+                      <img src={c.store_photo_url} alt="Foto toko" style={{ width: '100%', borderRadius: 12, marginTop: 8, display: 'block' }} />
+                    </a>
+                  )}
+                </>
               ) : (
                 <div className="cd-photo-chip cd-photo-chip-empty">
                   <span>Belum ada foto toko</span>

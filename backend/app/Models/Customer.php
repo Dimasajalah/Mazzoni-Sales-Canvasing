@@ -7,9 +7,11 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Facades\Storage;
 
 class Customer extends Model
 {
+    protected $appends = ['store_photo_url'];
     protected $fillable = [
         'customer_code',
         'name',
@@ -124,5 +126,17 @@ class Customer extends Model
     public function promoOffers(): HasMany
     {
         return $this->hasMany(PromoOfferHistory::class);
+    }
+
+    public function getStorePhotoUrlAttribute(): ?string
+    {
+        if (! $this->store_photo_path) {
+            return null;
+        }
+
+        /** @var \Illuminate\Filesystem\FilesystemAdapter $disk */
+        $disk = Storage::disk('public');
+
+        return $disk->url($this->store_photo_path);
     }
 }
