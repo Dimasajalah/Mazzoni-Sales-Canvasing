@@ -50,6 +50,7 @@ const JOURNEY_CONFIG = {
 
 // Task lain di Journey (Sample, Quotation, dst.): pola Task Completion yang sama, pilihan Conclusion/Reason mengikuti bawaan.
 const GENERIC_JOURNEY_CONFIG = {
+  conclusions: ['NEXT', 'LOSE'],
   emptyStart: true,
   statuses: ['Approve', 'Reject'],
   commentRows: 3,
@@ -80,7 +81,7 @@ export default function BrandAwarenessForm({ lead, task, taskSet, showToast, onD
   const journeyConfig = brandish
     ? JOURNEY_CONFIG
     : closing
-      ? { ...GENERIC_JOURNEY_CONFIG, reasons: epicorReasons }
+    ? { ...GENERIC_JOURNEY_CONFIG, conclusions: ['WIN', 'LOSE'], reasons: epicorReasons }
       : GENERIC_JOURNEY_CONFIG
   const tc = useTaskCompletion(task, lead, journey ? journeyConfig : BRAND_CONFIG)
   const { user } = useAuth()
