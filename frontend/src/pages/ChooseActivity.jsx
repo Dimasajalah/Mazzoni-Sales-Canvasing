@@ -203,7 +203,7 @@ export default function ChooseActivity() {
             </div>
           </div>
 
-          {isProspectLead || (lead && task) ? (
+          {lead ? (
             <div className="ca-journey-note">
               <span className="ca-journey-note-t">Mau ngapain di kunjungan ini?</span>
               <p>
@@ -213,7 +213,7 @@ export default function ChooseActivity() {
             </div>
           ) : null}
 
-          {isProspectLead ? (
+          {lead ? (
             <>
               <button type="button" className="ca-opt slim" onClick={() => nav(`/canvassing/${visitId}`)}>
                 <span className="ca-ic blue">
@@ -223,7 +223,7 @@ export default function ChooseActivity() {
                   <div className="ca-t">Canvassing</div>
                 </span>
               </button>
-              <button type="button" className="ca-opt slim hot" onClick={() => nav(`/leads/${lead.id}/task`)}>
+              <button type="button" className="ca-opt slim hot" onClick={() => nav('/journey', { state: { chip: stageKey } })}>
                 <span className="ca-ic violet">
                   <Ic n="box" size={19} />
                 </span>
