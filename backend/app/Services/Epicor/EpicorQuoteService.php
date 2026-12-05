@@ -29,6 +29,27 @@ class EpicorQuoteService
     {
     }
 
+    /** QuoteNum terbesar di Epicor yang lebih besar dari $above; $above bila tidak ada. */
+    public function maxQuoteNum(int $above): int
+    {
+        $obj = $this->client->callService('Erp.BO.QuoteSvc', 'GetList', [
+            'whereClause' => "QuoteNum > {$above}",
+            'pageSize' => 100,
+            'absolutePage' => 1,
+        ])['returnObj'] ?? [];
+
+        $max = $above;
+        foreach ($obj as $list) {
+            if (is_array($list) && isset($list[0]) && is_array($list[0]) && array_key_exists('QuoteNum', $list[0])) {
+                foreach ($list as $row) {
+                    $max = max($max, (int) $row['QuoteNum']);
+                }
+            }
+        }
+
+        return $max;
+    }
+
     /**
      * @param  string  $custId      Customer.CustID di Epicor (mis. Cust-3729)
      * @param  string  $taskSetId   TaskSetID Epicor (mis. "B2B F")

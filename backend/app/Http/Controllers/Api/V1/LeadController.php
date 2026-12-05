@@ -17,8 +17,9 @@ class LeadController extends Controller
     public function __construct(private readonly LeadService $leadService) {}
 
     /** Preview nomor Opportunity berikutnya untuk panel Create Opportunity (dokumen hal. 34).
-     *  Nomor opportunity = QuoteNum Epicor (running number mulai 10000). Kosmetik saja -- nomor final
-     *  diberikan Epicor saat Quote dibuat, jadi bisa berbeda kalau ada Quote lain yang masuk di antaranya. */
+     *  Nomor opportunity = QuoteNum Epicor (running number mulai 10000). Dibaca dari Epicor langsung, supaya Quote
+     *  yang baru dibuat proses latar (New Lead) dan belum tersimpan di aplikasi ikut dihitung. Kosmetik saja --
+     *  nomor final diberikan Epicor saat Quote dibuat. */
     public function nextNumber(): JsonResponse
     {
         $max = (int) \App\Models\Quote::query()
@@ -26,6 +27,12 @@ class LeadController extends Controller
             ->get(['epicor_quote_num'])
             ->map(fn($q) => (int) $q->epicor_quote_num)
             ->max();
+
+        try {
+            $max = app(\App\Services\Epicor\EpicorQuoteService::class)->maxQuoteNum($max);
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Nomor Opportunity berikutnya: gagal membaca Epicor, pakai nomor lokal', ['error' => $e->getMessage()]);
+        }
 
         return ApiResponse::success(['number' => max($max + 1, 10000)]);
     }
@@ -76,7 +83,11 @@ class LeadController extends Controller
         $lead = $this->leadService->create($data, $request->user());
         $this->leadService->pushLeadToEpicor($lead);
 
-        return ApiResponse::success($lead, 'Lead berhasil dibuat', 201);
+        // Nomor Quote Epicor ikut dikirim bila sudah ada (Create Opportunity membuatnya langsung), untuk ditampilkan.
+        $payload = $lead->toArray();
+        $payload['epicor_quote_num'] = Quote::where('lead_id', $lead->id)->whereNotNull('epicor_quote_num')->latest('id')->value('epicor_quote_num');
+
+        return ApiResponse::success($payload, 'Lead berhasil dibuat', 201);
     }
 
     public function show(int $id): JsonResponse
