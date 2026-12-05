@@ -14,7 +14,7 @@ class EpicorCekCustomer extends Command
      * php artisan epicor:cek-customer CUST-3729 TESQ01
      * Hanya membaca. Tidak mengubah apa pun di Epicor maupun di database lokal.
      */
-    protected $signature = 'epicor:cek-customer {codes* : Customer ID di Epicor (sama dengan kode customer lokal)}';
+    protected $signature = 'epicor:cek-customer {codes?* : Customer ID di Epicor (huruf besar/kecil tidak dibedakan)} {--hold : tampilkan customer berstatus Credit Hold di Epicor, dibandingkan dengan data lokal}';
 
     protected $description = 'Baca saja: bandingkan data satu customer di database lokal, di Epicor, dan di BAQ sinkron';
 
@@ -22,13 +22,38 @@ class EpicorCekCustomer extends Command
 
     private const EPICOR = ['CustID', 'CustNum', 'Name', 'Address1', 'Address2', 'Address3', 'City', 'State', 'Zip', 'SalesRepCode', 'TerritoryID', 'CreditHold', 'CustomerType', 'GroupCode', 'TaxPayerID'];
 
+    private function listHold(EpicorClient $client): void
+    {
+        $this->info('Customer Credit Hold = true di Epicor (BAQ sinkron)');
+
+        try {
+            $rows = $client->getBaq((string) config('services.epicor.customer_baq', 'zIWCustomer'), 'Customer_CreditHold eq true');
+        } catch (Throwable $e) {
+            $this->error($e->getMessage());
+
+            return;
+        }
+
+        foreach (array_slice($rows, 0, 30) as $r) {
+            $code = (string) ($r['Customer_CustID'] ?? '');
+            $local = Customer::whereRaw('upper(customer_code) = ?', [mb_strtoupper($code)])->first();
+            $this->line(sprintf('  %-12s %-30s lokal credit_hold=%s', $code, mb_substr((string) ($r['Customer_Name'] ?? ''), 0, 30), $local ? json_encode((bool) $local->credit_hold) : 'tidak ada'));
+        }
+        $this->line('  total di Epicor: ' . count($rows));
+        $this->newLine();
+    }
+
     public function handle(EpicorClient $client, EpicorCustomerService $svc): int
     {
+        if ($this->option('hold')) {
+            $this->listHold($client);
+        }
+
         foreach ((array) $this->argument('codes') as $code) {
             $code = trim((string) $code);
             $this->info("=== {$code}");
 
-            $local = Customer::where('customer_code', $code)->first();
+            $local = Customer::whereRaw('upper(customer_code) = ?', [mb_strtoupper($code)])->first();
             $this->line('Lokal:');
             if (! $local) {
                 $this->line('  tidak ada');
