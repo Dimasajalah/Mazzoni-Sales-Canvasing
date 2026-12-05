@@ -41,10 +41,10 @@ export default function CreateOpportunitySheet({ customer, showToast, onClose })
         if (!taskSetId) return
         setBusy(true)
         try {
-            const lead = await createLead({ customer_id: customer.id, task_set_id: taskSetId })
+            await createLead({ customer_id: customer.id, task_set_id: taskSetId })
             showToast('Opportunity dibuat')
             onClose?.()
-            nav(`/leads/${lead.id}/task`)
+            nav('/journey')
         } catch (e) {
             showToast(e.message || 'Gagal membuat Opportunity', { error: true })
         } finally {

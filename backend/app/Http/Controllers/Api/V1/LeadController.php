@@ -17,13 +17,17 @@ class LeadController extends Controller
     public function __construct(private readonly LeadService $leadService) {}
 
     /** Preview nomor Opportunity berikutnya untuk panel Create Opportunity (dokumen hal. 34).
-     *  Kosmetik saja -- nomor final ditentukan oleh auto-increment DB saat Lead benar-benar dibuat,
-     *  jadi bisa berbeda kalau ada Lead lain yang masuk di antara preview dan submit. */
+     *  Nomor opportunity = QuoteNum Epicor (running number mulai 10000). Kosmetik saja -- nomor final
+     *  diberikan Epicor saat Quote dibuat, jadi bisa berbeda kalau ada Quote lain yang masuk di antaranya. */
     public function nextNumber(): JsonResponse
     {
-        $next = (int) \App\Models\Lead::max('id') + 1;
+        $max = (int) \App\Models\Quote::query()
+            ->whereNotNull('epicor_quote_num')
+            ->get(['epicor_quote_num'])
+            ->map(fn($q) => (int) $q->epicor_quote_num)
+            ->max();
 
-        return ApiResponse::success(['number' => $next]);
+        return ApiResponse::success(['number' => max($max + 1, 10000)]);
     }
 
     public function index(Request $request): JsonResponse
