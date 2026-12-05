@@ -35,14 +35,14 @@ class QuoteHeaderTest extends TestCase
 
         $this->postJson("/api/v1/quotes/{$quote->id}/header", [
             'customer_po' => 'PO-77',
-            'payment_term' => 'COD',
+            'payment_term' => 'CASH',
             'due_date' => '2026-10-20',
             'expected_close_date' => '2026-11-01',
             'notes' => 'Terima kasih atas minatnya',
         ])->assertOk();
 
         $this->assertDatabaseHas('quotes', [
-            'id' => $quote->id, 'customer_po' => 'PO-77', 'payment_term' => 'COD',
+            'id' => $quote->id, 'customer_po' => 'PO-77', 'payment_term' => 'CASH',
             'notes' => 'Terima kasih atas minatnya',
         ]);
 

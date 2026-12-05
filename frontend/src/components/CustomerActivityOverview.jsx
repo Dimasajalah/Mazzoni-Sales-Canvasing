@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { getCustomerActivitySummary, getCustomerCases, getCustomerInvoices, getCustomerOrders, getCustomerPayments, getCustomerRma, getCustomerShipments, getEpicorFlow, getQuoteEpicorOrders } from '../api'
 import { useUi } from '../context/UiContext'
-import { quoteCode } from '../lib/leadCode'
+import { quoteNo } from '../lib/leadCode'
 import '../styles/customeractivity.css'
 
 const rp = (n) => 'Rp ' + Number(n || 0).toLocaleString('id-ID', { maximumFractionDigits: 0 })
@@ -467,7 +467,7 @@ export default function CustomerActivityOverview({ customer }) {
           sum.quotes.map((q) => {
             const eo = ords[q.id] || []
             const chip = eo.length ? { label: 'Won · Ordered', cls: 'won' } : chipOf(q)
-            const code = q.lead_id ? quoteCode({ id: q.lead_id }) : q.quote_number
+            const code = quoteNo(q)
             const line2 = [dmy(q.entry_date), q.expires_at ? 'Exp ' + dmy(q.expires_at) : '', q.lines != null ? q.lines + ' line' : '']
               .filter(Boolean)
               .join(' · ')

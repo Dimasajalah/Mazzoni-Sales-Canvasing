@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { getCustomer, getEpicorOrderLinks, getOrder, getQuote } from '../api'
 import { useUi } from '../context/UiContext'
-import { quoteCode } from '../lib/leadCode'
+import { quoteNo } from '../lib/leadCode'
 
 export default function SoMore({ orderId, onClose }) {
   const nav = useNavigate()
@@ -43,7 +43,7 @@ export default function SoMore({ orderId, onClose }) {
     return () => { alive = false }
   }, [orderId, orderNum])
 
-  const qCode = quote ? (quote.lead_id ? quoteCode({ id: quote.lead_id }) : quote.quote_number) : ''
+  const qCode = quote ? quoteNo(quote) : ''
 
   const go = (target, path) => {
     if (!target) {

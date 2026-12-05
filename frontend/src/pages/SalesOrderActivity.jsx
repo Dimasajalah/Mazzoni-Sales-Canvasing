@@ -10,7 +10,7 @@ import { Screen } from '../components/ui'
 import { useUi } from '../context/UiContext'
 import { useShortScrollThumb } from '../hooks/useShortScrollThumb'
 import SoMore from '../components/SoMore'
-import { quoteCode } from '../lib/leadCode'
+import { quoteNo } from '../lib/leadCode'
 import '../styles/customerdetail.css'
 import '../styles/salesorder.css'
 
@@ -100,7 +100,7 @@ function LocalActivity() {
 
   const qLines = quote?.lines || []
   const quoteTotal = Number(quote?.total ?? quote?.grand_total ?? qLines.reduce((s, x) => s + Number(x.line_total || 0), 0))
-  const qCode = quote ? (quote.lead_id ? quoteCode({ id: quote.lead_id }) : quote.quote_number) : '-'
+  const qCode = quote ? quoteNo(quote) : '-'
   const hold = Boolean(customer?.credit_hold)
 
   const goBack = () => nav('/journey', { state: { chip: 'DISTRIBUTION' }, replace: true })

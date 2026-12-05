@@ -3,7 +3,7 @@
 // Dibuka dari menu More (Sales Order). Pencarian dan filter dikerjakan di layar.
 import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { createQuote, getQuotes } from '../api'
+import { getQuotes } from '../api'
 import { Screen } from '../components/ui'
 import { Sidebar } from '../components/Sidebar'
 import { useAuth } from '../context/AuthContext'
@@ -71,7 +71,6 @@ export default function QuotationList() {
   const [dOpen, setDOpen] = useState(true)
   const [dClosed, setDClosed] = useState(true)
   const { scrollRef, trackRef, thumbRef } = useShortScrollThumb(`${loading}:${quotes.length}`)
-  const [creating, setCreating] = useState(false)
 
   useEffect(() => {
     let alive = true
@@ -126,17 +125,9 @@ export default function QuotationList() {
   }
   const refresh = () => { setLoading(true); setRev((n) => n + 1) }
 
-  const addQuote = async () => {
-    if (creating) return
-    setCreating(true)
-    try {
-      const created = await createQuote({})
-      nav(`/quotes/${created.id}`)
-    } catch (e) {
-      showToast(e?.message || 'Gagal membuat Quotation', { error: true })
-    } finally {
-      setCreating(false)
-    }
+  const addQuote = () => {
+    showToast('Pilih customer, lalu tekan Create Opportunity untuk membuat Quote di Epicor')
+    nav('/customers')
   }
 
   return (
@@ -237,7 +228,7 @@ export default function QuotationList() {
       <div className="lts-track" ref={trackRef} aria-hidden="true"><i className="lts-thumb" ref={thumbRef} /></div>
 
       {!sheet ? (
-        <button type="button" className="ol-fab qls-fab" aria-label="Tambah Quotation" onClick={addQuote} disabled={creating}>
+        <button type="button" className="ol-fab qls-fab" aria-label="Tambah Quotation" onClick={addQuote}>
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
             <path d="M12 5v14M5 12h14" />
           </svg>

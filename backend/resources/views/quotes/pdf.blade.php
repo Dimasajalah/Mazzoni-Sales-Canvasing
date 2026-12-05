@@ -1,7 +1,7 @@
 @php
     $idr = fn ($v) => 'Rp '.number_format((float) $v, 0, ',', '.');
     $day = fn ($d) => $d ? \Illuminate\Support\Carbon::parse($d)->format('d M Y') : '—';
-    $code = $quote->lead_id ? 'QUO-'.(10000 + (int) $quote->lead_id) : $quote->quote_number;
+    $code = $quote->epicor_quote_num ? 'QUO-'.$quote->epicor_quote_num : ($quote->lead_id ? 'QUO-'.(10000 + (int) $quote->lead_id) : $quote->quote_number);
     $customerName = $quote->customer?->name ?? $quote->lead?->business_name ?? '—';
     $address = $quote->customer?->address ?? $quote->lead?->address;
 @endphp

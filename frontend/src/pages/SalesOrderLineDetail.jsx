@@ -20,7 +20,7 @@ import {
 import { listOf } from '../lib/format'
 import { Screen } from '../components/ui'
 import { useUi } from '../context/UiContext'
-import { quoteCode } from '../lib/leadCode'
+import { quoteNo } from '../lib/leadCode'
 import '../styles/customerdetail.css'
 import '../styles/salesorder.css'
 
@@ -161,7 +161,7 @@ function LocalLineDetail() {
   const d2 = ql ? Number(ql.disc2_percent || 0) : 0
   const d3 = ql ? Number(ql.disc3_percent || 0) : 0
   const d4 = ql ? Number(ql.disc4_percent || 0) : 0
-  const code = quote ? (quote.lead_id ? quoteCode({ id: quote.lead_id }) : quote.quote_number) : '-'
+  const code = quote ? quoteNo(quote) : '-'
   const group = catLabel(customer?.customer_group)
   const shown = pick || p
   const savedCat = l?.sales_category || group

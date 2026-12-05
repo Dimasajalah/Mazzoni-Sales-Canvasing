@@ -214,7 +214,7 @@ class QuoteController extends Controller
 
         $binary = \Barryvdh\DomPDF\Facade\Pdf::loadView('quotes.pdf', ['quote' => $quote])->setPaper('a4')->output();
 
-        $code = $quote->lead_id ? 'QUO-'.(10000 + (int) $quote->lead_id) : $quote->quote_number;
+        $code = $quote->epicor_quote_num ? 'QUO-'.$quote->epicor_quote_num : ($quote->lead_id ? 'QUO-'.(10000 + (int) $quote->lead_id) : $quote->quote_number);
 
         return ApiResponse::success([
             'filename' => 'Quotation-'.$code.'.pdf',
