@@ -62,6 +62,34 @@ class CustomerFromLeadEpicorTest extends TestCase
         $this->assertSame('9999', $customer->nik_pic);
     }
 
+    public function test_potential_value_photo_register_date_and_npwp_are_copied_from_the_lead(): void
+    {
+        $this->fakeEpicor(null);
+        $lead = $this->lead(null);
+        $lead->update(['estimated_value' => 2500000, 'store_photo_path' => 'leads/foto.jpg', 'npwp' => '12.345.678.9-012.000']);
+
+        $customer = app(LeadService::class)->ensureCustomer($lead->fresh());
+
+        $this->assertEquals(2500000, $customer->estimated_potential_value);
+        $this->assertSame('leads/foto.jpg', $customer->store_photo_path);
+        $this->assertNotNull($customer->store_photo_taken_at);
+        $this->assertSame('12.345.678.9-012.000', $customer->npwp);
+        $this->assertNotNull($customer->register_date);
+    }
+
+    public function test_synced_customer_keeps_its_own_values_and_only_blanks_are_filled(): void
+    {
+        $this->fakeEpicor(null);
+        $synced = Customer::create(['customer_code' => 'TKMAJU01', 'name' => 'TOKO MAJU', 'epicor_customer_num' => '17958', 'npwp' => '11.111', 'active' => true]);
+        $lead = $this->lead('17958');
+        $lead->update(['estimated_value' => 900000, 'npwp' => '99.999']);
+
+        app(LeadService::class)->ensureCustomer($lead->fresh());
+
+        $this->assertEquals(900000, $synced->fresh()->estimated_potential_value);
+        $this->assertSame('11.111', $synced->fresh()->npwp);
+    }
+
     public function test_lead_links_to_the_customer_already_synced_from_epicor(): void
     {
         $this->fakeEpicor(null);

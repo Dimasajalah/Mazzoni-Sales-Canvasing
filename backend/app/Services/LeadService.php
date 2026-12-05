@@ -325,6 +325,8 @@ class LeadService
     public function ensureCustomer(Lead $lead): Customer
     {
         if ($lead->customer_id) {
+            $this->fillCustomerFromLead($lead->customer, $lead);
+
             return $lead->customer;
         }
 
@@ -337,6 +339,7 @@ class LeadService
             if ($existing) {
                 $lead->update(['customer_id' => $existing->id]);
                 Quote::where('lead_id', $lead->id)->whereNull('customer_id')->update(['customer_id' => $existing->id]);
+                $this->fillCustomerFromLead($existing, $lead);
 
                 return $existing;
             }
@@ -377,6 +380,7 @@ class LeadService
 
         $this->fillAddressParts($customer);
         $this->applyEpicorRow($customer);
+        $this->fillCustomerFromLead($customer, $lead);
 
         $lead->update(['customer_id' => $customer->id]);
         Quote::where('lead_id', $lead->id)->whereNull('customer_id')->update(['customer_id' => $customer->id]);
@@ -384,6 +388,34 @@ class LeadService
         $this->pushToEpicor($customer);
 
         return $customer;
+    }
+
+    /** Field dari form New Lead yang tidak ada di Epicor disalin ke customer, hanya bila di customer masih kosong. */
+    public function fillCustomerFromLead(?Customer $customer, Lead $lead): void
+    {
+        if (! $customer) {
+            return;
+        }
+
+        $map = [
+            'estimated_potential_value' => $lead->estimated_value,
+            'store_photo_path' => $lead->store_photo_path,
+            'register_date' => $lead->register_date,
+            'npwp' => $lead->npwp,
+        ];
+
+        $changes = [];
+        foreach ($map as $col => $value) {
+            if (blank($customer->{$col}) && filled($value)) {
+                $changes[$col] = $value;
+            }
+        }
+        if (isset($changes['store_photo_path']) && blank($customer->store_photo_taken_at)) {
+            $changes['store_photo_taken_at'] = $lead->updated_at ?? now();
+        }
+        if ($changes !== []) {
+            $customer->update($changes);
+        }
     }
 
     /** Kirim Customer ke Epicor setelah respons terkirim. Gagal: status FAILED, app tidak terblokir. */
