@@ -41,6 +41,7 @@ class EpicorCustomerService
             'EMailAddress' => trim((string) $customer->email),
             'SalesRepCode' => $this->repCode($customer),
             'GroupCode' => $this->groupCode($customer),
+            'NIKNum_c' => trim((string) $customer->nik_pic),
         ], fn($v) => $v !== null && $v !== '');
 
         return $row + (array) config('epicor_customer.defaults', []);
@@ -71,7 +72,17 @@ class EpicorCustomerService
         // Jalur entitas OData (POST .../CustomerSvc/Customers). Terbukti berhasil 4 Des 2026;
         // method GetNewCustomer + Update selalu 500 dari API.
         $body = ['Company' => (string) config('services.epicor.company')] + $row + ['CustomerType' => (string) config('epicor_customer.customer_type', 'PRO')];
-        $res = $this->client->callService('Erp.BO.CustomerSvc', 'Customers', $body);
+        try {
+            $res = $this->client->callService('Erp.BO.CustomerSvc', 'Customers', $body);
+        } catch (\Throwable $e) {
+            // Kolom NIK (UD) belum tentu diterima jalur ini; customer tetap dibuat tanpa NIK dan kegagalannya dicatat.
+            if (! array_key_exists('NIKNum_c', $body)) {
+                throw $e;
+            }
+            \Illuminate\Support\Facades\Log::warning('Customer Epicor: NIK ditolak, dikirim ulang tanpa NIK', ['custId' => $row['CustID'], 'error' => $e->getMessage()]);
+            unset($body['NIKNum_c']);
+            $res = $this->client->callService('Erp.BO.CustomerSvc', 'Customers', $body);
+        }
 
         $num = (int) ($res['CustNum'] ?? 0);
         if ($num === 0) {
@@ -82,6 +93,18 @@ class EpicorCustomerService
         }
 
         return ['custNum' => $num, 'created' => true];
+    }
+
+    /** Baris Customer lengkap dari Epicor (Erp.BO.CustomerSvc/GetByID), null bila tidak ada. */
+    public function fetch(int $custNum): ?array
+    {
+        return $this->client->getCustomerByID($custNum);
+    }
+
+    /** @return array{0:string,1:string,2:string} Address1 jalan, Address2 kelurahan, Address3 kecamatan, seperti yang dikirim ke Epicor */
+    public function addressParts(Customer $customer): array
+    {
+        return $this->splitAddress($customer);
     }
 
     /** Konteks sesi seperti yang dikirim UI Epicor (Dugaan: nama header CallSettings). */

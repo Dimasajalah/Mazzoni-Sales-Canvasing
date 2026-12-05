@@ -1,0 +1,78 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Customer;
+use App\Models\Lead;
+use App\Models\User;
+use App\Services\Epicor\EpicorClient;
+use App\Services\Epicor\EpicorCustomerGroupService;
+use App\Services\Epicor\EpicorCustomerService;
+use App\Services\Epicor\EpicorSalesRepService;
+use App\Services\LeadService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Mockery;
+use Tests\TestCase;
+
+/** Customer yang dibentuk dari lead membawa NIK, Salesperson, Territory, Kelurahan/Kecamatan, dan nilai dari Epicor. */
+class CustomerFromLeadEpicorTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function lead(?string $custNum): Lead
+    {
+        $user = User::factory()->create(['role' => 'sales', 'active' => true, 'name' => 'Anisa Nur']);
+
+        return Lead::create([
+            'business_name' => 'Toko Maju', 'customer_code' => 'tkmaju01', 'ktp' => '3374010101010001',
+            'address' => 'Jl. Melati 5, Tlogosari, KEC. Pedurungan, Semarang, Jawa Tengah 50192, Indonesia',
+            'task_set_id' => null, 'salesperson_id' => $user->id, 'register_date' => now()->toDateString(),
+            'epicor_customer_num' => $custNum,
+        ]);
+    }
+
+    private function fakeEpicor(?array $row): void
+    {
+        $svc = Mockery::mock(EpicorCustomerService::class, [Mockery::mock(EpicorClient::class), Mockery::mock(EpicorCustomerGroupService::class)])->makePartial();
+        $svc->shouldReceive('fetch')->andReturn($row);
+        $this->app->instance(EpicorCustomerService::class, $svc);
+    }
+
+    public function test_customer_from_lead_gets_nik_salesperson_territory_and_split_address(): void
+    {
+        $this->fakeEpicor(null);
+        $customer = app(LeadService::class)->ensureCustomer($this->lead(null));
+
+        $this->assertSame('3374010101010001', $customer->nik_pic);
+        $this->assertSame('Anisa Nur', $customer->salesperson_name);
+        $this->assertSame(config('epicor_customer.defaults.TerritoryID'), $customer->territory);
+        $this->assertSame('TLOGOSARI', $customer->kelurahan);
+        $this->assertSame('PEDURUNGAN', $customer->kecamatan);
+    }
+
+    public function test_values_filled_by_epicor_are_copied_to_the_customer(): void
+    {
+        $this->fakeEpicor(['CreditHold' => true, 'TerritoryID' => 'JBD09', 'Address2' => 'KEL EPICOR', 'Address3' => 'KEC EPICOR', 'Zip' => '50192', 'NIKNum_c' => '9999']);
+        $customer = app(LeadService::class)->ensureCustomer($this->lead('77'));
+
+        $this->assertTrue($customer->credit_hold);
+        $this->assertSame('JBD09', $customer->territory);
+        $this->assertSame('KEL EPICOR', $customer->kelurahan);
+        $this->assertSame('KEC EPICOR', $customer->kecamatan);
+        $this->assertSame('9999', $customer->nik_pic);
+    }
+
+    public function test_epicor_payload_carries_the_nik(): void
+    {
+        $rep = Mockery::mock(EpicorSalesRepService::class);
+        $rep->shouldReceive('codeForName')->andReturn(null);
+        $this->app->instance(EpicorSalesRepService::class, $rep);
+        $groups = Mockery::mock(EpicorCustomerGroupService::class);
+        $groups->shouldReceive('all')->andReturn([]);
+
+        $svc = new EpicorCustomerService(Mockery::mock(EpicorClient::class), $groups);
+        $payload = $svc->payload(new Customer(['customer_code' => 'TKMAJU01', 'name' => 'Toko Maju', 'nik_pic' => '3374010101010001']));
+
+        $this->assertSame('3374010101010001', $payload['NIKNum_c']);
+    }
+}

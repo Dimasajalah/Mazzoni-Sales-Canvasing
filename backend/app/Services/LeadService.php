@@ -347,6 +347,10 @@ class LeadService
             'postal_code' => $a['postal_code'] ?? null,
             'kecamatan' => $a['kecamatan'] ?? null,
             'kelurahan' => $a['kelurahan'] ?? null,
+            'nik_pic' => filled($a['ktp'] ?? null) ? trim((string) $a['ktp']) : null,
+            'salesperson_name' => $lead->salesperson?->name,
+            // Territory yang dikirim ke Epicor saat customer dibuat (config epicor_customer.defaults).
+            'territory' => config('epicor_customer.defaults.TerritoryID'),
             'customer_group' => $a['business_type'] ?? null,
             'phone' => $lead->phone,
             'email' => $lead->email,
@@ -358,6 +362,9 @@ class LeadService
             'epicor_customer_num' => $a['epicor_customer_num'] ?? null,
             'sync_status' => ! empty($a['epicor_customer_num']) ? 'SYNCED' : 'PENDING',
         ]);
+
+        $this->fillAddressParts($customer);
+        $this->applyEpicorRow($customer);
 
         $lead->update(['customer_id' => $customer->id]);
         Quote::where('lead_id', $lead->id)->whereNull('customer_id')->update(['customer_id' => $customer->id]);
@@ -386,6 +393,7 @@ class LeadService
                     'sync_status' => 'SYNCED',
                     'last_sync_at' => now(),
                 ]);
+                $this->applyEpicorRow($c->fresh());
             } catch (\Throwable $e) {
                 $c->update(['sync_status' => 'FAILED']);
                 \Illuminate\Support\Facades\Log::warning('Push customer ke Epicor gagal', [
@@ -394,6 +402,53 @@ class LeadService
                 ]);
             }
         })->afterResponse();
+    }
+
+    /** Kelurahan dan Kecamatan dipecah dari alamat lengkap, dengan aturan yang sama seperti yang dikirim ke Epicor (Address2 dan Address3). */
+    private function fillAddressParts(Customer $customer): void
+    {
+        try {
+            [, $kelurahan, $kecamatan] = app(\App\Services\Epicor\EpicorCustomerService::class)->addressParts($customer);
+        } catch (Throwable) {
+            return;
+        }
+
+        $customer->update([
+            'kelurahan' => $customer->kelurahan ?: ($kelurahan ?: null),
+            'kecamatan' => $customer->kecamatan ?: ($kecamatan ?: null),
+        ]);
+    }
+
+    /** Salin ke customer lokal nilai yang diisi Epicor saat customer dibuat (Territory, Credit Hold, Kelurahan, Kecamatan, NIK). Gagal baca: nilai lokal dipertahankan. */
+    public function applyEpicorRow(Customer $customer): void
+    {
+        if (blank($customer->epicor_customer_num)) {
+            return;
+        }
+
+        try {
+            $row = app(\App\Services\Epicor\EpicorCustomerService::class)->fetch((int) $customer->epicor_customer_num);
+        } catch (Throwable $e) {
+            Log::warning('Customer baru: gagal membaca data dari Epicor', ['customer' => $customer->customer_code, 'error' => $e->getMessage()]);
+
+            return;
+        }
+        if (! $row) {
+            return;
+        }
+
+        $changes = [];
+        if (array_key_exists('CreditHold', $row)) {
+            $changes['credit_hold'] = (bool) $row['CreditHold'];
+        }
+        foreach (['territory' => 'TerritoryID', 'kelurahan' => 'Address2', 'kecamatan' => 'Address3', 'postal_code' => 'Zip', 'nik_pic' => 'NIKNum_c'] as $col => $key) {
+            if (filled($row[$key] ?? null)) {
+                $changes[$col] = trim((string) $row[$key]);
+            }
+        }
+        if ($changes !== []) {
+            $customer->update($changes);
+        }
     }
 
     /** Customer sementara (tidak disimpan) dari data lead, hanya untuk dikirim ke Epicor. */
@@ -409,6 +464,7 @@ class LeadService
             'customer_group' => $lead->business_type,
             'phone' => $lead->phone,
             'email' => $lead->email,
+            'nik_pic' => $lead->ktp,
             'salesperson_id' => $lead->salesperson_id,
         ]);
     }
