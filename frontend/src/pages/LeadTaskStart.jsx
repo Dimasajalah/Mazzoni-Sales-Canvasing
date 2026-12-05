@@ -70,7 +70,7 @@ export default function LeadTaskStart() {
       .then((r) => {
         if (!alive) return
         const found = listOf(r)
-          .filter((t) => t.code === 'QRSLT' || Number(t.seq) === 150)
+          .filter((t) => ['QRSLT', 'QWIN'].includes(t.code) || Number(t.seq) === 150)
           .sort((a, b) => b.id - a.id)[0]
         setWinTask(found || null)
       })
@@ -82,7 +82,7 @@ export default function LeadTaskStart() {
   const task = isWin ? winTask || null : lead?.current_task || lead?.currentTask || null
   const taskSet = taskSets.find((t) => t.id === lead?.task_set_id)
   // Task Journey B2B baru bisa diselesaikan setelah check-in di lokasi (Figma: "Check-in required to complete this task").
-  const needCheckin = !isWin && task?.code === 'JRNB2B'
+  const needCheckin = !isWin && ['JRNB2B', 'JB2C'].includes(task?.code)
   const locked = needCheckin && checkedIn !== true
 
   useEffect(() => {
