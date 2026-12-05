@@ -41,6 +41,50 @@ class EpicorTaskService
 
     public function __construct(private readonly EpicorClient $client) {}
 
+    public function conclusionsForLeadTask(LeadTask $task): ?array
+    {
+        $quoteNum = Quote::where('lead_id', $task->lead_id)->whereNotNull('epicor_quote_num')->latest('id')->value('epicor_quote_num');
+        $templateCode = TaskTemplate::whereKey($task->task_template_id)->value('code');
+        $epicorTaskId = self::TASK_MAP[$templateCode] ?? null;
+        if (! $quoteNum || $epicorTaskId === null) {
+            return null;
+        }
+
+        try {
+            $list = $this->client->callService('Erp.BO.TaskSvc', 'GetList', [
+                'whereClause' => "Key1 = '" . $quoteNum . "'",
+                'pageSize' => 50,
+                'absolutePage' => 1,
+            ])['returnObj']['TaskList'] ?? [];
+            $row = collect($list)->first(fn ($t) => ($t['TaskID'] ?? null) === $epicorTaskId && empty($t['Complete']));
+            if (! $row) {
+                return null;
+            }
+
+            $ds = $this->client->callService('Erp.BO.TaskSvc', 'GetByID', [
+                'relatedToFile' => 'QuoteHed',
+                'key1' => (string) $quoteNum,
+                'key2' => '',
+                'key3' => '',
+                'taskID' => $epicorTaskId,
+                'taskSeqNum' => (int) $row['TaskSeqNum'],
+            ])['returnObj']['Task'][0] ?? [];
+
+            $codes = collect(explode('~', (string) ($ds['ConclusionList'] ?? '')))
+                ->map(fn ($p) => strtoupper(trim(explode('`', $p)[0])))
+                ->filter(fn ($c) => in_array($c, ['NEXT', 'WIN', 'LOSE'], true))
+                ->unique()
+                ->values()
+                ->all();
+
+            return $codes === [] ? null : $codes;
+        } catch (Throwable $e) {
+            Log::warning('Conclusion task dari Epicor gagal dibaca, pakai aturan lokal', ['task' => $task->id, 'error' => $e->getMessage()]);
+
+            return null;
+        }
+    }
+    
     public function completeForLeadTask(LeadTask $task, string $conclusion, ?string $reasonCode, ?string $taskStatus, ?string $remark, ?string $nextTemplateCode = null, bool $createOrder = false, ?string $salesRepCode = null): void
     {
         $quoteNum = Quote::where('lead_id', $task->lead_id)->whereNotNull('epicor_quote_num')->latest('id')->value('epicor_quote_num');

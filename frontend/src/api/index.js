@@ -49,6 +49,9 @@ export const createEpicorOrder = (quoteId) =>
 export const concludeLeadTask = (id, payload) =>
   apiPost(`/lead-tasks/${id}/conclude`, payload).then(unwrap)
 
+export const getTaskConclusions = (id) =>
+  apiGet(`/lead-tasks/${id}/conclusions`).then(unwrap)
+
 export const getTaskTemplates = (params = {}) => {
   const q = new URLSearchParams(params).toString()
   return apiGet(`/task-templates${q ? `?${q}` : ''}`).then(unwrap)

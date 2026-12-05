@@ -84,6 +84,7 @@ Route::prefix('v1')->group(function () {
         Route::get('/lead-tasks', [LeadTaskController::class, 'index']);
         Route::patch('/lead-tasks/{id}', [LeadTaskController::class, 'update']);
         Route::post('/lead-tasks/{id}/conclude', [LeadTaskController::class, 'conclude']);
+        Route::get('/lead-tasks/{id}/conclusions', [LeadTaskController::class, 'conclusions']);
         Route::get('/task-templates', [TaskController::class, 'templates']);
         Route::get('/task-reasons', [TaskReasonController::class, 'index']);
         Route::post('/quotes/{id}/lines/replace', [QuoteController::class, 'replaceLines']);

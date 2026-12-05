@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Lead;
 use App\Models\LeadTask;
 use App\Models\Quote;
+use App\Services\Epicor\EpicorTaskService;
 use App\Services\LeadService;
 use App\Services\LeadTaskService;
 use Illuminate\Http\JsonResponse;
@@ -75,6 +76,21 @@ class LeadTaskController extends Controller
         ]);
 
         return ApiResponse::success($this->service->updateTask($task, $data), 'Tugas diperbarui');
+    }
+
+    /** Pilihan Conclusion task menurut master Epicor. `conclusions` null = tidak diketahui (pakai aturan lokal). */
+    public function conclusions(Request $request, int $id, EpicorTaskService $epicor): JsonResponse
+    {
+        $task = LeadTask::with('lead')->find($id);
+        if (! $task) {
+            return ApiResponse::error('Tugas tidak ditemukan', null, 404);
+        }
+
+        if (! $this->service->canAccessLead($request->user(), $task->lead)) {
+            return ApiResponse::error('Tidak berhak melihat tugas ini', null, 403);
+        }
+
+        return ApiResponse::success(['conclusions' => $epicor->conclusionsForLeadTask($task)]);
     }
 
     /** Konklusi tugas: NEXT (pilih tugas berikutnya), WIN, atau LOSE. */

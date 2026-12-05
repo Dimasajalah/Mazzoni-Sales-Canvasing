@@ -6,7 +6,7 @@
 // nilainya tetap tc.comment dan ikut terkirim sebagai remark.
 // footer: isi tambahan di dalam kartu, di bawah Comment (mis. catatan + tombol Create Order di Task Journey).
 import { useEffect, useMemo, useState } from 'react'
-import { getTaskReasons, getTaskTemplates } from '../api'
+import { getTaskConclusions, getTaskReasons, getTaskTemplates } from '../api'
 import { stageCode } from '../lib/stageCode'
 import { REASON_CODES } from './ConclusionFields'
 import { Field } from './Field'
@@ -40,7 +40,21 @@ const DEFAULT_REASONS = Object.fromEntries(
  * }
  */
 export function useTaskCompletion(task, lead, config = {}) {
-  const conclusions = config.conclusions || (task?.is_closing ? ['WIN', 'LOSE'] : ['NEXT', 'WIN', 'LOSE'])
+  const [epicorConclusions, setEpicorConclusions] = useState(null)
+  useEffect(() => {
+    if (!task?.id) return undefined
+    let alive = true
+    getTaskConclusions(task.id)
+      .then((r) => {
+        const list = r?.conclusions
+        if (alive && Array.isArray(list) && list.length) setEpicorConclusions(list)
+      })
+      .catch(() => {})
+    return () => {
+      alive = false
+    }
+  }, [task?.id])
+  const conclusions = epicorConclusions || config.conclusions || (task?.is_closing ? ['WIN', 'LOSE'] : ['NEXT', 'WIN', 'LOSE'])
   const [epicorReasons, setEpicorReasons] = useState(null)
   useEffect(() => {
     let alive = true
@@ -73,6 +87,13 @@ export function useTaskCompletion(task, lead, config = {}) {
   const [defaultNext, setDefaultNext] = useState('')
   const [comment, setComment] = useState(task?.remark || '')
   const [loadingTpl, setLoadingTpl] = useState(false)
+
+  useEffect(() => {
+    if (!epicorConclusions || !conclusion || epicorConclusions.includes(conclusion)) return
+    setConclusionRaw(emptyStart ? '' : epicorConclusions[0])
+    setReasonCode(emptyStart ? '' : firstReason(epicorConclusions[0]))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [epicorConclusions])
 
   useEffect(() => {
     if (!epicorReasons || !reasonCode) return
