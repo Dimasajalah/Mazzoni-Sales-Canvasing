@@ -89,7 +89,6 @@ export default function CashAdvance() {
   const ordering = canOrder(user)
 
   const issueCats = categories.filter((c) => c.direction !== 'CR')
-  const receiptCats = categories.filter((c) => c.direction === 'CR')
 
   const topbarEl = (
     <div className="home-topbar">
@@ -166,8 +165,8 @@ export default function CashAdvance() {
           <span>Saldo Cash Advance</span>
           <h2>{state === 'loading' ? '…' : fmtIdr(summary?.balance)}</h2>
           <div className="ca-balance-row">
-            <div><span>Pengeluaran</span><strong>- {fmtIdr(summary?.total_issue)}</strong></div>
-            <div><span>Pemasukan</span><strong>+ {fmtIdr(summary?.total_receipt)}</strong></div>
+            <div><span>Posted Issue</span><strong>- {fmtIdr(summary?.total_issue)}</strong></div>
+            <div><span>Posted Receipt</span><strong>+ {fmtIdr(summary?.total_receipt)}</strong></div>
           </div>
         </div>
 
@@ -193,102 +192,72 @@ export default function CashAdvance() {
             <path d="M6 9l6 6 6-6" />
           </svg>
         </div>
-
-        {tab === 'issue' ? (
-          <div className="ca-category-list">
-            {issueCats.length > 0 && (
-              <div className="ca-category-header">
-                <span>Kategori</span>
-                <span>Total</span>
-              </div>
-            )}
-            {issueCats.map((c) => {
-              const iconDef = c.icon === 'auto' ? autoCategoryIcon(c.operation_type, c.display_name, c.icon_name) : (CATEGORY_ICON[c.icon] || CATEGORY_ICON.other)
-              return (
-                <button key={c.operation_type} className="ca-category-row"
-                  onClick={() => nav(`/cash-advance/category/${encodeURIComponent(c.operation_type)}`, { state: { month, displayName: c.display_name } })}>
-                  <span className="ca-icon" style={{ background: iconDef.bg }}>
-                    {iconDef.letter ? (
-                      <b style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%', height: '100%', color: '#fff', fontSize: 14, fontWeight: 700 }}>{iconDef.letter}</b>
-                    ) : (
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-                        {iconDef.path}
-                      </svg>
-                    )}
-                  </span>
-                  <span className="ca-category-info">
-                    <strong>{c.display_name}</strong>
-                    <small>{c.doc_count > 0 ? `${c.doc_count} pengeluaran` : 'Belum ada pengeluaran'}</small>
-                  </span>
-                  <span className={c.doc_count > 0 ? 'ca-amount-neg' : 'ca-amount-muted'}>
-                    {c.doc_count > 0 ? `- ${fmtIdr(c.total)}` : 'Rp 0'}
-                  </span>
-                  <svg className="ca-category-chev" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M9 6l6 6-6 6" />
-                  </svg>
-                </button>
-              )
-            })}
-            {issueCats.length > 0 && (
-              <div className="ca-category-foot">
-                <span>Total Issue Created</span>
-                <strong>{Number(summary?.total_issue_all) > 0 ? '- ' : ''}{fmtIdr(summary?.total_issue_all)}</strong>
-              </div>
-            )}
-          </div>
-        ) : (
-          <>
-            {receiptCats.length > 0 && (
-              <div className="ca-category-list" style={{ marginBottom: 12 }}>
+        <div className="ca-scroll">
+          {tab === 'issue' ? (
+            <div className="ca-category-list">
+              {issueCats.length > 0 && (
                 <div className="ca-category-header">
                   <span>Kategori</span>
                   <span>Total</span>
                 </div>
-                {receiptCats.map((c) => {
-                  const iconDef = autoCategoryIcon(c.operation_type, c.display_name, c.icon_name)
-                  return (
-                    <button type="button" key={c.operation_type} className="ca-category-row" style={{ cursor: 'default' }}>
-                      <span className="ca-icon" style={{ background: iconDef.bg }}>
-                        {iconDef.letter ? (
-                          <b style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%', height: '100%', color: '#fff', fontSize: 14, fontWeight: 700 }}>{iconDef.letter}</b>
-                        ) : (
-                          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-                            {iconDef.path}
-                          </svg>
-                        )}
-                      </span>
-                      <span className="ca-category-info">
-                        <strong>{c.display_name}</strong>
-                        <small>{c.doc_count > 0 ? `${c.doc_count} pemasukan` : 'Belum ada pemasukan'}</small>
-                      </span>
-                      <span className={c.doc_count > 0 ? 'ca-amount-pos' : 'ca-amount-muted'}>
-                        {c.doc_count > 0 ? `+ ${fmtIdr(c.total)}` : 'Rp 0'}
-                      </span>
-                    </button>
-                  )
-                })}
-              </div>
-            )}
-            <div className="ca-doc-list">
-              {receipts === null && <div className="loading-center">Memuat…</div>}
-              {receipts?.length === 0 && receiptCats.length === 0 && <div className="tp-empty">Belum ada pemasukan bulan ini.</div>}
-              {receipts?.length > 0 && (
-                <div className="ca-doc-header">
-                  <span>Tanggal</span>
-                  <span>Cash Document</span>
-                  <span className="ca-doc-head-amount">Nominal</span>
+              )}
+              {issueCats.map((c) => {
+                const iconDef = c.icon === 'auto' ? autoCategoryIcon(c.operation_type, c.display_name, c.icon_name) : (CATEGORY_ICON[c.icon] || CATEGORY_ICON.other)
+                return (
+                  <button key={c.operation_type} className="ca-category-row"
+                    onClick={() => nav(`/cash-advance/category/${encodeURIComponent(c.operation_type)}`, { state: { month, displayName: c.display_name } })}>
+                    <span className="ca-icon" style={{ background: iconDef.bg }}>
+                      {iconDef.letter ? (
+                        <b style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%', height: '100%', color: '#fff', fontSize: 14, fontWeight: 700 }}>{iconDef.letter}</b>
+                      ) : (
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+                          {iconDef.path}
+                        </svg>
+                      )}
+                    </span>
+                    <span className="ca-category-info">
+                      <strong>{c.display_name}</strong>
+                      <small>{c.doc_count > 0 ? `${c.doc_count} pengeluaran` : 'Belum ada pengeluaran'}</small>
+                    </span>
+                    <span className={c.doc_count > 0 ? 'ca-amount-neg' : 'ca-amount-muted'}>
+                      {c.doc_count > 0 ? `- ${fmtIdr(c.total)}` : 'Rp 0'}
+                    </span>
+                    <svg className="ca-category-chev" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M9 6l6 6-6 6" />
+                    </svg>
+                  </button>
+                )
+              })}
+              {issueCats.length > 0 && (
+                <div className="ca-category-foot">
+                  <span>Total Issue Created</span>
+                  <strong>{Number(summary?.total_issue_all) > 0 ? '- ' : ''}{fmtIdr(summary?.total_issue_all)}</strong>
                 </div>
               )}
-              {receipts?.map((r) => (
-                <div key={r.cash_document} className="ca-doc-row">
-                  <span>{fmtDate(r.creation_date)}</span>
-                  <span><strong>{r.cash_document}</strong><small className="ca-legal">✓ Posted</small></span>
-                  <span className="ca-amount-pos">+ {fmtIdr(r.amount)}</span>
-                </div>
-              ))}
             </div>
-          </>
+          ) : (
+            <>
+              <div className="ca-doc-list">
+                {receipts === null && <div className="loading-center">Memuat…</div>}
+                {receipts?.length === 0 && <div className="tp-empty">Belum ada pemasukan bulan ini.</div>}
+                {receipts?.length > 0 && (
+                  <div className="ca-doc-header">
+                    <span>Tanggal</span>
+                    <span>Cash Document</span>
+                    <span className="ca-doc-head-amount">Nominal</span>
+                  </div>
+                )}
+                {receipts?.map((r) => (
+                  <div key={r.cash_document} className="ca-doc-row">
+                    <span className="ca-doc-date"><strong>{fmtDate(r.creation_date).day}</strong><small>{fmtDate(r.creation_date).year}</small></span>
+                    <span><strong>{r.cash_document}</strong><small className="ca-legal">✓ Posted</small></span>
+                    <span className="ca-amount-pos">+ {fmtIdr(r.amount)}</span>
+                  </div>
+                ))}
+              </div>
+            </>
         )}
+        </div>
 
         {tab === 'issue' && (
           <div className="ca-bottom-bar">
@@ -310,5 +279,5 @@ export default function CashAdvance() {
 function fmtDate(iso) {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || '')
   const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
-  return m ? `${Number(m[3])} ${MONTHS[Number(m[2]) - 1]} ${m[1]}` : ''
+  return m ? { day: Number(m[3]) + ' ' + MONTHS[Number(m[2]) - 1], year: m[1] } : { day: '', year: '' }
 }
