@@ -44,8 +44,6 @@ class EpicorCustomerService
             'NIKNum_c' => trim((string) $customer->nik_pic),
             // NPWP = field "Tax ID" di kartu Indonesia Customer Entry (Terbukti: kolom Customer.ResaleID).
             'ResaleID' => trim((string) $customer->npwp),
-            // NITKU = field di kartu Indonesia Customer Entry (kolom Csfid_Customer_NITKU, belum terbukti diterima API).
-            'Csfid_Customer_NITKU' => trim((string) $customer->nitku),
         ], fn($v) => $v !== null && $v !== '');
 
         return $row + (array) config('epicor_customer.defaults', []);
@@ -79,13 +77,13 @@ class EpicorCustomerService
         try {
             $res = $this->client->callService('Erp.BO.CustomerSvc', 'Customers', $body);
         } catch (\Throwable $e) {
-            // NIK (UD), NPWP (ResaleID), dan NITKU tidak boleh menggagalkan pembuatan customer: bila ditolak,
-            // customer dikirim ulang tanpa ketiganya dan kegagalannya dicatat.
-            $optional = array_values(array_filter(['NIKNum_c', 'ResaleID', 'Csfid_Customer_NITKU'], fn ($k) => array_key_exists($k, $body)));
+            // NIK (UD) dan NPWP (ResaleID) tidak boleh menggagalkan pembuatan customer: bila ditolak,
+            // customer dikirim ulang tanpa keduanya dan kegagalannya dicatat.
+            $optional = array_values(array_filter(['NIKNum_c', 'ResaleID'], fn ($k) => array_key_exists($k, $body)));
             if ($optional === []) {
                 throw $e;
             }
-            \Illuminate\Support\Facades\Log::warning('Customer Epicor: NIK/NPWP/NITKU ditolak, dikirim ulang tanpa ketiganya', ['custId' => $row['CustID'], 'fields' => $optional, 'error' => $e->getMessage()]);
+            \Illuminate\Support\Facades\Log::warning('Customer Epicor: NIK/NPWP ditolak, dikirim ulang tanpa keduanya', ['custId' => $row['CustID'], 'fields' => $optional, 'error' => $e->getMessage()]);
             foreach ($optional as $k) {
                 unset($body[$k]);
             }
