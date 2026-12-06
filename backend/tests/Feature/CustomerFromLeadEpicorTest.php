@@ -142,4 +142,33 @@ class CustomerFromLeadEpicorTest extends TestCase
         app(LeadService::class)->fillCustomerFromLead($bare, $lead->fresh());
         $this->assertSame('Indonesia', $bare->fresh()->country);
     }
+
+    public function test_epicor_payload_carries_npwp_as_resale_id_and_retries_without_it_when_rejected(): void
+    {
+        $rep = Mockery::mock(EpicorSalesRepService::class);
+        $rep->shouldReceive('codeForName')->andReturn(null);
+        $this->app->instance(EpicorSalesRepService::class, $rep);
+        $groups = Mockery::mock(EpicorCustomerGroupService::class);
+        $groups->shouldReceive('all')->andReturn([]);
+
+        $customer = new Customer(['customer_code' => 'TKMAJU01', 'name' => 'Toko Maju', 'npwp' => ' 99.999.999.9-999.999 ']);
+        $client = Mockery::mock(EpicorClient::class);
+        $svc = new EpicorCustomerService($client, $groups);
+        $this->assertSame('99.999.999.9-999.999', $svc->payload($customer)['ResaleID']);
+        $this->assertArrayNotHasKey('ResaleID', $svc->payload(new Customer(['customer_code' => 'TKMAJU02', 'name' => 'Tanpa Npwp'])));
+
+        $calls = [];
+        $client->shouldReceive('callService')->with('Erp.BO.CustomerSvc', 'GetList', Mockery::any())->andReturn(['returnObj' => ['CustomerList' => []]]);
+        $client->shouldReceive('callService')->with('Erp.BO.CustomerSvc', 'Customers', Mockery::any())->andReturnUsing(function ($s, $m, $body) use (&$calls) {
+            $calls[] = array_key_exists('ResaleID', $body);
+            if (count($calls) === 1) {
+                throw new \RuntimeException('ditolak');
+            }
+
+            return ['CustNum' => 321];
+        });
+
+        $this->assertSame(321, $svc->create($customer)['custNum']);
+        $this->assertSame([true, false], $calls);
+    }
 }
