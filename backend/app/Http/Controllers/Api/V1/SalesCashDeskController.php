@@ -44,7 +44,7 @@ class SalesCashDeskController extends Controller
         $data = $request->validate(['q' => ['nullable', 'string']]);
 
         try {
-            $rows = $client->searchCashDesks($data['q'] ?? null);
+            $rows = EpicorClient::forPettyCash()->searchCashDesks($data['q'] ?? null);
         } catch (\Throwable $e) {
             return ApiResponse::error($e->getMessage(), null, 502);
         }

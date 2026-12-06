@@ -23,8 +23,9 @@ class SyncSalesCashDesk extends Command
 
     protected $description = 'Cocokkan semua Petty Cash Desk Epicor ke sales (users.name); opsional bikin user baru untuk desk yang belum ada orangnya.';
 
-    public function handle(EpicorClient $client): int
+    public function handle(): int
     {
+        $client = EpicorClient::forPettyCash();
         $apply = (bool) $this->option('apply');
         $createUsers = (bool) $this->option('create-users');
         $defaultPassword = (string) ($this->option('password') ?: 'Mazzoni2026!');
