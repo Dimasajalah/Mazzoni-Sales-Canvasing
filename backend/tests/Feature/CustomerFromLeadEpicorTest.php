@@ -128,4 +128,18 @@ class CustomerFromLeadEpicorTest extends TestCase
 
         $this->assertSame('3374010101010001', $payload['NIKNum_c']);
     }
+
+    public function test_country_is_copied_from_the_lead_and_defaults_to_indonesia(): void
+    {
+        $this->fakeEpicor(null);
+        $lead = $this->lead(null);
+        $lead->update(['country' => 'Malaysia']);
+        $customer = app(LeadService::class)->ensureCustomer($lead->fresh());
+        $this->assertSame('Malaysia', $customer->country);
+
+        $bare = \App\Models\Customer::create(['customer_code' => 'KOSONG01', 'name' => 'Kosong', 'active' => true, 'sync_status' => 'SYNCED']);
+        $lead->update(['customer_id' => $bare->id, 'country' => 'Indonesia']);
+        app(LeadService::class)->fillCustomerFromLead($bare, $lead->fresh());
+        $this->assertSame('Indonesia', $bare->fresh()->country);
+    }
 }

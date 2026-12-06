@@ -374,6 +374,7 @@ class LeadService
             'address' => $lead->address,
             'city' => $a['city'] ?? null,
             'province' => $a['province'] ?? null,
+            'country' => filled($a['country'] ?? null) ? $a['country'] : 'Indonesia',
             'postal_code' => $a['postal_code'] ?? null,
             'kecamatan' => $a['kecamatan'] ?? null,
             'kelurahan' => $a['kelurahan'] ?? null,
@@ -417,6 +418,7 @@ class LeadService
             'store_photo_path' => $lead->store_photo_path,
             'register_date' => $lead->register_date,
             'npwp' => $lead->npwp,
+            'country' => filled($lead->country) ? $lead->country : 'Indonesia',
         ];
 
         $changes = [];
