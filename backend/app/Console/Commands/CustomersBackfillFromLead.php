@@ -17,7 +17,7 @@ class CustomersBackfillFromLead extends Command
      */
     protected $signature = 'customers:backfill-from-lead {--apply : Simpan perubahan}';
 
-    protected $description = 'Salin potensi nilai, foto toko, tanggal daftar, NPWP dan Journey Task Set dari lead ke customer yang sudah ada';
+    protected $description = 'Salin potensi nilai, foto toko, tanggal daftar, NPWP, Country dan Journey Task Set dari lead ke customer yang sudah ada';
 
     public function handle(LeadService $service): int
     {
@@ -28,7 +28,7 @@ class CustomersBackfillFromLead extends Command
 
         foreach (Customer::query()->whereIn('id', $customerIds)->orderBy('id')->get() as $customer) {
             $before = $customer->only([
-                'estimated_potential_value', 'store_photo_path', 'register_date', 'npwp', 'journey_task_set',
+                'estimated_potential_value', 'store_photo_path', 'register_date', 'npwp', 'journey_task_set', 'country',
             ]);
 
             DB::beginTransaction();
