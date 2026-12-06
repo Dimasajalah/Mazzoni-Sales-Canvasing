@@ -116,11 +116,12 @@ class EpicorPettyCashDashboardSource implements PettyCashDashboardSource
 
         $iconOverrides = (array) config('cash_advance.opr_type_icons', []);
 
-        return collect($types)->map(function ($description, $code) use ($totals, $iconOverrides) {
+        $issue = collect($types)->map(function ($description, $code) use ($totals, $iconOverrides) {
             $def = self::CATEGORY_DEFS[$code] ?? null; // CATEGORY_DEFS kini hanya tampilan khusus (nama/ikon/urutan)
 
             return [
                 'operation_type' => (string) $code,
+                'direction' => 'CI',
                 'display_name' => $def['display_name'] ?? $this->prettyName((string) $description),
                 'icon' => $def['icon'] ?? 'auto',
                 'icon_name' => $iconOverrides[$code] ?? null,
@@ -129,6 +130,45 @@ class EpicorPettyCashDashboardSource implements PettyCashDashboardSource
                 'total' => $totals[$code]['total'] ?? 0,
             ];
         })->sortBy([['sort_order', 'asc'], ['display_name', 'asc']])->values()->all();
+        
+        return array_merge($issue, $this->receiptCategories($cashDeskId, $month, $iconOverrides));
+    }
+
+    
+    private function receiptCategories(string $cashDeskId, string $month, array $iconOverrides): array
+    {
+        $rows = $this->client->getBaqWithParams('BMT_PettyCash_Docs', ['CashDeskID' => $cashDeskId], "PCashDoc_Direction eq 'CR' and PCashDoc_Posted eq true");
+
+        $totals = [];
+        foreach ($rows as $r) {
+            if (! $this->inMonth($r['PCashDoc_CreateDate'] ?? null, $month)) {
+                continue;
+            }
+            $op = (string) ($r['PCashDoc_OprTypeCode'] ?? '');
+            if ($op === '') {
+                continue;
+            }
+            $totals[$op]['doc_count'] = ($totals[$op]['doc_count'] ?? 0) + 1;
+            $totals[$op]['total'] = ($totals[$op]['total'] ?? 0) + (float) ($r['PCashDoc_CashAmt'] ?? 0);
+        }
+
+        $types = $this->issueOperationTypes($cashDeskId, 'CR');
+        foreach (array_keys($totals) as $code) {
+            $types[$code] ??= $code;
+        }
+
+        return collect($types)->map(function ($description, $code) use ($totals, $iconOverrides) {
+            return [
+                'operation_type' => (string) $code,
+                'direction' => 'CR',
+                'display_name' => $this->prettyName((string) $description),
+                'icon' => 'auto',
+                'icon_name' => $iconOverrides[$code] ?? null,
+                'sort_order' => 100,
+                'doc_count' => $totals[$code]['doc_count'] ?? 0,
+                'total' => $totals[$code]['total'] ?? 0,
+            ];
+        })->sortBy('display_name')->values()->all();
     }
 
     public function documents(string $salesId, string $month, string $direction, ?string $operationType = null): array
@@ -261,13 +301,13 @@ class EpicorPettyCashDashboardSource implements PettyCashDashboardSource
      *
      * @return array<string,string> kode => deskripsi
      */
-    private function issueOperationTypes(string $cashDeskId): array
+    private function issueOperationTypes(string $cashDeskId, string $direction = 'CI'): array
     {
         try {
             return \Illuminate\Support\Facades\Cache::remember(
-                "ca_opr_types:{$cashDeskId}",
+                "ca_opr_types:{$cashDeskId}:{$direction}",
                 (int) config('cash_advance.opr_type_cache_seconds', 60),
-                function () use ($cashDeskId) {
+                function () use ($cashDeskId, $direction) {
                     $rows = $this->client->getBaqWithParams((string) config('cash_advance.dashboard_baq.opr_type'), ['CashDeskID' => $cashDeskId]);
                     $cols = (array) config('cash_advance.opr_type_columns');
 
@@ -276,7 +316,7 @@ class EpicorPettyCashDashboardSource implements PettyCashDashboardSource
                         $code = (string) $this->pick($r, $cols['code']);
                         $enabled = $this->pick($r, $cols['enabled']);
                         $enabledOk = $enabled === null || (is_bool($enabled) ? $enabled : strtolower((string) $enabled) === 'true');
-                        if ($code === '' || (string) $this->pick($r, $cols['direction']) !== 'CI' || ! $enabledOk) {
+                        if ($code === '' || (string) $this->pick($r, $cols['direction']) !== $direction || ! $enabledOk) {
                             continue;
                         }
                         $out[$code] = (string) $this->pick($r, $cols['description']) ?: $code;
@@ -292,7 +332,7 @@ class EpicorPettyCashDashboardSource implements PettyCashDashboardSource
         } catch (\Throwable $e) {
             \Illuminate\Support\Facades\Log::warning('Daftar Operation Type dari Epicor gagal dimuat, pakai daftar bawaan', ['error' => $e->getMessage()]);
 
-            return collect(self::CATEGORY_DEFS)->map(fn($d) => $d['display_name'])->all();
+            return $direction === 'CI' ? collect(self::CATEGORY_DEFS)->map(fn($d) => $d['display_name'])->all() : [];
         }
     }
 

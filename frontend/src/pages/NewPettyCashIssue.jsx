@@ -51,7 +51,7 @@ export default function NewPettyCashIssue() {
 
   useEffect(() => {
     getCashAdvanceCategories(`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`)
-      .then((list) => setCategoryList(list || []))
+    .then((list) => setCategoryList((list || []).filter((c) => c.direction !== 'CR')))
       .catch(() => setCategoryList([]))
   }, [])
 

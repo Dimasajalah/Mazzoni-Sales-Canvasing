@@ -88,6 +88,9 @@ export default function CashAdvance() {
 
   const ordering = canOrder(user)
 
+  const issueCats = categories.filter((c) => c.direction !== 'CR')
+  const receiptCats = categories.filter((c) => c.direction === 'CR')
+
   const topbarEl = (
     <div className="home-topbar">
       <button type="button" className="dots" aria-label="Menu" onClick={() => setSidebarOpen((v) => !v)}>
@@ -193,13 +196,13 @@ export default function CashAdvance() {
 
         {tab === 'issue' ? (
           <div className="ca-category-list">
-            {categories.length > 0 && (
+            {issueCats.length > 0 && (
               <div className="ca-category-header">
                 <span>Kategori</span>
                 <span>Total</span>
               </div>
             )}
-            {categories.map((c) => {
+            {issueCats.map((c) => {
               const iconDef = c.icon === 'auto' ? autoCategoryIcon(c.operation_type, c.display_name, c.icon_name) : (CATEGORY_ICON[c.icon] || CATEGORY_ICON.other)
               return (
                 <button key={c.operation_type} className="ca-category-row"
@@ -226,7 +229,7 @@ export default function CashAdvance() {
                 </button>
               )
             })}
-            {categories.length > 0 && (
+            {issueCats.length > 0 && (
               <div className="ca-category-foot">
                 <span>Total Issue Created</span>
                 <strong>{Number(summary?.total_issue_all) > 0 ? '- ' : ''}{fmtIdr(summary?.total_issue_all)}</strong>
@@ -234,24 +237,57 @@ export default function CashAdvance() {
             )}
           </div>
         ) : (
-          <div className="ca-doc-list">
-            {receipts === null && <div className="loading-center">Memuat…</div>}
-            {receipts?.length === 0 && <div className="tp-empty">Belum ada pemasukan bulan ini.</div>}
-            {receipts?.length > 0 && (
-              <div className="ca-doc-header">
-                <span>Tanggal</span>
-                <span>Cash Document</span>
-                <span className="ca-doc-head-amount">Nominal</span>
+          <>
+            {receiptCats.length > 0 && (
+              <div className="ca-category-list" style={{ marginBottom: 12 }}>
+                <div className="ca-category-header">
+                  <span>Kategori</span>
+                  <span>Total</span>
+                </div>
+                {receiptCats.map((c) => {
+                  const iconDef = autoCategoryIcon(c.operation_type, c.display_name, c.icon_name)
+                  return (
+                    <button type="button" key={c.operation_type} className="ca-category-row" style={{ cursor: 'default' }}>
+                      <span className="ca-icon" style={{ background: iconDef.bg }}>
+                        {iconDef.letter ? (
+                          <b style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%', height: '100%', color: '#fff', fontSize: 14, fontWeight: 700 }}>{iconDef.letter}</b>
+                        ) : (
+                          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+                            {iconDef.path}
+                          </svg>
+                        )}
+                      </span>
+                      <span className="ca-category-info">
+                        <strong>{c.display_name}</strong>
+                        <small>{c.doc_count > 0 ? `${c.doc_count} pemasukan` : 'Belum ada pemasukan'}</small>
+                      </span>
+                      <span className={c.doc_count > 0 ? 'ca-amount-pos' : 'ca-amount-muted'}>
+                        {c.doc_count > 0 ? `+ ${fmtIdr(c.total)}` : 'Rp 0'}
+                      </span>
+                    </button>
+                  )
+                })}
               </div>
             )}
-            {receipts?.map((r) => (
-              <div key={r.cash_document} className="ca-doc-row">
-                <span>{fmtDate(r.creation_date)}</span>
-                <span><strong>{r.cash_document}</strong><small className="ca-legal">✓ Posted</small></span>
-                <span className="ca-amount-pos">+ {fmtIdr(r.amount)}</span>
-              </div>
-            ))}
-          </div>
+            <div className="ca-doc-list">
+              {receipts === null && <div className="loading-center">Memuat…</div>}
+              {receipts?.length === 0 && receiptCats.length === 0 && <div className="tp-empty">Belum ada pemasukan bulan ini.</div>}
+              {receipts?.length > 0 && (
+                <div className="ca-doc-header">
+                  <span>Tanggal</span>
+                  <span>Cash Document</span>
+                  <span className="ca-doc-head-amount">Nominal</span>
+                </div>
+              )}
+              {receipts?.map((r) => (
+                <div key={r.cash_document} className="ca-doc-row">
+                  <span>{fmtDate(r.creation_date)}</span>
+                  <span><strong>{r.cash_document}</strong><small className="ca-legal">✓ Posted</small></span>
+                  <span className="ca-amount-pos">+ {fmtIdr(r.amount)}</span>
+                </div>
+              ))}
+            </div>
+          </>
         )}
 
         {tab === 'issue' && (
@@ -266,7 +302,7 @@ export default function CashAdvance() {
         )}
 
         {sidebarEl}
-      </Screen>
+      </Screen >
     </>
   )
 }
