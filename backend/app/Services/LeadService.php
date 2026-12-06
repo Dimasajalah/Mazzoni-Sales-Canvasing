@@ -102,6 +102,17 @@ class LeadService
         // Epicor kadang lambat; beri waktu lebih panjang dari batas default PHP 30 detik.
         set_time_limit(240);
         $epicorQuoteNum = null;
+        if ($customerFields !== [] && ! empty($data['task_set_id'])) {
+            $this->adoptEpicorNumFromLead($customer);
+            $customer->refresh();
+        }
+        if ($customerFields !== [] && ! empty($data['task_set_id']) && blank($customer->epicor_customer_num)
+            && in_array($customer->sync_status, ['PENDING', 'FAILED'], true)
+            && $this->epicorQuotes->epicorTaskSetFor(TaskSet::whereKey($data['task_set_id'])->value('code')) !== null) {
+            // Customer ini seharusnya ada di Epicor tetapi nomornya belum masuk. Tanpa nomor itu Quote
+            // tidak bisa dibuat; lead tidak boleh dibuat setengah jadi (tanpa Quote, nomor jatuh ke ID lead).
+            throw ValidationException::withMessages(['epicor' => ['Customer ini masih disinkronkan ke Epicor. Tunggu sebentar lalu coba Create Opportunity lagi. Bila tetap gagal, hubungi admin.']]);
+        }
         if ($customerFields !== [] && ! empty($data['task_set_id']) && filled($customer->epicor_customer_num)) {
             $epicorTaskSet = $this->epicorQuotes->epicorTaskSetFor(TaskSet::whereKey($data['task_set_id'])->value('code'));
             if ($epicorTaskSet !== null) {

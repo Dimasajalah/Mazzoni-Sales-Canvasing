@@ -151,4 +151,46 @@ class LeadEpicorQuoteTest extends TestCase
         $this->assertSame('77', (string) $customer->epicor_customer_num);
         $this->assertSame('SYNCED', $customer->sync_status);
     }
+
+    public function test_create_opportunity_is_refused_while_customer_has_no_epicor_number(): void
+    {
+        $this->fakeEpicor('B2C');
+        $user = User::factory()->create(['role' => 'sales', 'active' => true]);
+        $customer = \App\Models\Customer::create([
+            'customer_code' => 'NEWLEAD01', 'name' => 'Toko Baru', 'active' => true,
+            'epicor_customer_num' => null, 'sync_status' => 'PENDING',
+        ]);
+
+        try {
+            app(LeadService::class)->create([
+                'customer_id' => $customer->id,
+                'task_set_id' => TaskSet::where('code', 'B2C')->firstOrFail()->id,
+            ], $user);
+            $this->fail('Harus ditolak');
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            $this->assertArrayHasKey('epicor', $e->errors());
+        }
+
+        $this->assertSame(0, Lead::count());
+    }
+
+    public function test_create_opportunity_makes_quote_when_number_can_be_taken_from_earlier_lead(): void
+    {
+        $this->fakeEpicor('B2C');
+        $earlier = $this->lead('B2C', '77');
+        $customer = \App\Models\Customer::create([
+            'customer_code' => 'NEWLEAD01', 'name' => 'Toko Baru', 'active' => true,
+            'epicor_customer_num' => null, 'sync_status' => 'FAILED',
+        ]);
+        $earlier->update(['customer_id' => $customer->id]);
+        $user = User::factory()->create(['role' => 'sales', 'active' => true]);
+
+        $lead = app(LeadService::class)->create([
+            'customer_id' => $customer->id,
+            'task_set_id' => TaskSet::where('code', 'B2C')->firstOrFail()->id,
+        ], $user);
+
+        $this->assertSame(10050, (int) Quote::where('lead_id', $lead->id)->value('epicor_quote_num'));
+        $this->assertSame('77', (string) $customer->fresh()->epicor_customer_num);
+    }
 }
