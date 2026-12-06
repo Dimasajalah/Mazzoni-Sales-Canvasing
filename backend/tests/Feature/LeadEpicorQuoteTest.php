@@ -134,4 +134,21 @@ class LeadEpicorQuoteTest extends TestCase
         );
         $this->assertSame(['BRANDAW' => 20, 'VRFKSNOO' => 30, 'GIVESMPL1' => 40, 'CREATEQ' => 100, 'SENDQ' => 110, 'QRSLT' => 120], array_intersect_key($codes, array_flip(['BRANDAW', 'VRFKSNOO', 'GIVESMPL1', 'CREATEQ', 'SENDQ', 'QRSLT'])));
     }
+    public function test_quote_is_made_when_customer_was_linked_before_lead_got_epicor_number(): void
+    {
+        $this->fakeEpicor('B2C');
+        $lead = $this->lead('B2C', '77');
+        $customer = \App\Models\Customer::create([
+            'customer_code' => 'NEWLEAD01', 'name' => 'Toko Baru', 'active' => true,
+            'epicor_customer_num' => null, 'sync_status' => 'FAILED',
+        ]);
+        $lead->update(['customer_id' => $customer->id]);
+
+        $quote = app(LeadService::class)->ensureEpicorQuote($lead->fresh());
+
+        $this->assertSame(10050, (int) $quote->epicor_quote_num);
+        $customer->refresh();
+        $this->assertSame('77', (string) $customer->epicor_customer_num);
+        $this->assertSame('SYNCED', $customer->sync_status);
+    }
 }

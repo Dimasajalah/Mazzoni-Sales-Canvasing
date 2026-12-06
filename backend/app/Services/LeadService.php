@@ -439,6 +439,10 @@ class LeadService
             if (! $c || $c->epicor_customer_num) {
                 return;
             }
+            // Customer ini sudah dibuat di Epicor lewat lead asalnya (New Lead): pakai nomornya, jangan buat ganda.
+            if ($this->adoptEpicorNumFromLead($c)) {
+                return;
+            }
 
             try {
                 $r = app(\App\Services\Epicor\EpicorCustomerService::class)->create($c);
@@ -449,6 +453,10 @@ class LeadService
                 ]);
                 $this->applyEpicorRow($c->fresh());
             } catch (\Throwable $e) {
+                // Kiriman lead asalnya mungkin baru saja selesai (keduanya berjalan bersamaan): pakai nomor dari lead.
+                if ($this->adoptEpicorNumFromLead($c->fresh())) {
+                    return;
+                }
                 $c->update(['sync_status' => 'FAILED']);
                 \Illuminate\Support\Facades\Log::warning('Push customer ke Epicor gagal', [
                     'customer_id' => $id,
@@ -456,6 +464,23 @@ class LeadService
                 ]);
             }
         })->afterResponse();
+    }
+
+    /** Customer lokal tanpa nomor Epicor menerima nomor dari lead asalnya bila lead itu sudah terkirim ke Epicor. */
+    private function adoptEpicorNumFromLead(?Customer $customer): bool
+    {
+        if (! $customer || filled($customer->epicor_customer_num)) {
+            return false;
+        }
+
+        $num = Lead::where('customer_id', $customer->id)->whereNotNull('epicor_customer_num')->orderBy('id')->value('epicor_customer_num');
+        if (blank($num)) {
+            return false;
+        }
+
+        $customer->update(['epicor_customer_num' => (string) $num, 'sync_status' => 'SYNCED', 'last_sync_at' => now()]);
+
+        return true;
     }
 
     /** Kelurahan dan Kecamatan dipecah dari alamat lengkap, dengan aturan yang sama seperti yang dikirim ke Epicor (Address2 dan Address3). */
@@ -546,6 +571,9 @@ class LeadService
                     'epicor_sync_status' => 'SYNCED',
                     'epicor_sync_error' => null,
                 ]);
+                if ($l->customer_id && ($linked = Customer::find($l->customer_id))) {
+                    $this->adoptEpicorNumFromLead($linked);
+                }
             } catch (\Throwable $e) {
                 $l->update([
                     'epicor_sync_status' => 'FAILED',
@@ -581,7 +609,11 @@ class LeadService
     {
         $customer = $lead->customer_id ? Customer::find($lead->customer_id) : null;
         $custId = $customer ? trim((string) $customer->customer_code) : mb_strtoupper(trim((string) $lead->customer_code));
-        $epicorCustNum = $customer ? $customer->epicor_customer_num : $lead->epicor_customer_num;
+        // Nomor customer Epicor bisa baru tercatat di lead (customer lokal dibuat lebih dulu dan belum menerimanya).
+        $epicorCustNum = ($customer ? $customer->epicor_customer_num : null) ?: $lead->epicor_customer_num;
+        if ($customer) {
+            $this->adoptEpicorNumFromLead($customer);
+        }
 
         if (! $lead->task_set_id || blank($epicorCustNum) || $custId === '') {
             return null;
