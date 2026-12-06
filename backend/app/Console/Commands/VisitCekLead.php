@@ -37,6 +37,10 @@ class VisitCekLead extends Command
         $this->line('  customer_code  : ' . ($lead->customer_code ?? '-'));
         $this->line('  customer_id    : ' . ($lead->customer_id ?? 'KOSONG'));
         $this->line('  salesperson_id : ' . ($lead->salesperson_id ?? '-'));
+        $this->line('  dibuat         : ' . ($lead->created_at ?? '-'));
+        $this->line('  epicor_cust_num: ' . ($lead->epicor_customer_num ?? 'KOSONG'));
+        $this->line('  sync_status    : ' . ($lead->epicor_sync_status ?? '-'));
+        $this->line('  sync_error     : ' . ($lead->epicor_sync_error ?? '-'));
 
         $code = strtoupper(trim((string) $lead->customer_code));
         $customers = Customer::query()
