@@ -379,6 +379,7 @@ class LeadService
             'kecamatan' => $a['kecamatan'] ?? null,
             'kelurahan' => $a['kelurahan'] ?? null,
             'nik_pic' => filled($a['ktp'] ?? null) ? trim((string) $a['ktp']) : null,
+            'nitku' => filled($a['nitku'] ?? null) ? trim((string) $a['nitku']) : null,
             'salesperson_name' => $lead->salesperson?->name,
             // Territory yang dikirim ke Epicor saat customer dibuat (config epicor_customer.defaults).
             'territory' => config('epicor_customer.defaults.TerritoryID'),
@@ -418,6 +419,7 @@ class LeadService
             'store_photo_path' => $lead->store_photo_path,
             'register_date' => $lead->register_date,
             'npwp' => $lead->npwp,
+            'nitku' => $lead->nitku,
             'country' => filled($lead->country) ? $lead->country : 'Indonesia',
         ];
 
@@ -557,6 +559,7 @@ class LeadService
             'phone' => $lead->phone,
             'email' => $lead->email,
             'nik_pic' => $lead->ktp,
+            'nitku' => $lead->nitku,
             'npwp' => $lead->npwp,
             'country' => $lead->country,
             'salesperson_id' => $lead->salesperson_id,

@@ -28,7 +28,7 @@ class CustomersBackfillFromLead extends Command
 
         foreach (Customer::query()->whereIn('id', $customerIds)->orderBy('id')->get() as $customer) {
             $before = $customer->only([
-                'estimated_potential_value', 'store_photo_path', 'register_date', 'npwp', 'journey_task_set', 'country',
+                'estimated_potential_value', 'store_photo_path', 'register_date', 'npwp', 'nitku', 'journey_task_set', 'country',
             ]);
 
             DB::beginTransaction();

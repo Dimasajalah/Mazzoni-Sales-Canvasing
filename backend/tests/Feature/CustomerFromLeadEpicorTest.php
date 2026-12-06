@@ -188,4 +188,51 @@ class CustomerFromLeadEpicorTest extends TestCase
         $this->assertSame('11.111.111.1-111.111', $payload['ResaleID']);
         $this->assertSame('Indonesia', $payload['Country']);
     }
+
+    public function test_nitku_is_sent_to_epicor_and_dropped_on_retry_when_rejected(): void
+    {
+        $rep = Mockery::mock(EpicorSalesRepService::class);
+        $rep->shouldReceive('codeForName')->andReturn(null);
+        $this->app->instance(EpicorSalesRepService::class, $rep);
+        $groups = Mockery::mock(EpicorCustomerGroupService::class);
+        $groups->shouldReceive('all')->andReturn([]);
+
+        $customer = new Customer(['customer_code' => 'TKMAJU01', 'name' => 'Toko Maju', 'nitku' => ' 0123456789012345000000 ']);
+        $client = Mockery::mock(EpicorClient::class);
+        $svc = new EpicorCustomerService($client, $groups);
+        $this->assertSame('0123456789012345000000', $svc->payload($customer)['Csfid_Customer_NITKU']);
+        $this->assertArrayNotHasKey('Csfid_Customer_NITKU', $svc->payload(new Customer(['customer_code' => 'TKMAJU02', 'name' => 'Tanpa Nitku'])));
+
+        $calls = [];
+        $client->shouldReceive('callService')->with('Erp.BO.CustomerSvc', 'GetList', Mockery::any())->andReturn(['returnObj' => ['CustomerList' => []]]);
+        $client->shouldReceive('callService')->with('Erp.BO.CustomerSvc', 'Customers', Mockery::any())->andReturnUsing(function ($s, $m, $body) use (&$calls) {
+            $calls[] = array_key_exists('Csfid_Customer_NITKU', $body);
+            if (count($calls) === 1) {
+                throw new \RuntimeException('ditolak');
+            }
+
+            return ['CustNum' => 322];
+        });
+
+        $this->assertSame(322, $svc->create($customer)['custNum']);
+        $this->assertSame([true, false], $calls);
+    }
+
+    public function test_nitku_from_new_lead_reaches_the_customer_and_the_epicor_payload(): void
+    {
+        $rep = Mockery::mock(EpicorSalesRepService::class);
+        $rep->shouldReceive('codeForName')->andReturn(null);
+        $this->app->instance(EpicorSalesRepService::class, $rep);
+        $groups = Mockery::mock(EpicorCustomerGroupService::class);
+        $groups->shouldReceive('all')->andReturn([]);
+
+        $this->fakeEpicor(null);
+        $lead = $this->lead(null);
+        $lead->update(['nitku' => '5555555555555555000000']);
+        $this->assertSame('5555555555555555000000', app(LeadService::class)->ensureCustomer($lead->fresh())->nitku);
+
+        $built = app(LeadService::class)->epicorCustomerFromLead($lead->fresh());
+        $payload = (new EpicorCustomerService(Mockery::mock(EpicorClient::class), $groups))->payload($built);
+        $this->assertSame('5555555555555555000000', $payload['Csfid_Customer_NITKU']);
+    }
 }

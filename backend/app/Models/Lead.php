@@ -70,6 +70,7 @@ class Lead extends Model
         'business_type',
         'npwp',
         'ktp',
+        'nitku',
         'scoring',
         'win_loss',
         'status_customer',
