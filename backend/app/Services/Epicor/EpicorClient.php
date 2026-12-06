@@ -25,6 +25,21 @@ class EpicorClient
         $this->verifySsl = (bool) config('services.epicor.verify_ssl', true);
     }
 
+    
+    public static function forPettyCash(): self
+    {
+        $c = (array) config('cash_advance.epicor');
+        $client = new self();
+        $client->baseUrl = rtrim((string) ($c['base_url'] ?? ''), '/');
+        $client->company = (string) ($c['company'] ?? '');
+        $client->username = (string) ($c['username'] ?? '');
+        $client->password = (string) ($c['password'] ?? '');
+        $client->apiKey = (string) ($c['api_key'] ?? '');
+        $client->verifySsl = filter_var($c['verify_ssl'] ?? true, FILTER_VALIDATE_BOOLEAN);
+
+        return $client;
+    }
+
     /**
      * Klon instance ini tapi pakai login Epicor lain -- dipakai saat sebuah aksi (mis. bikin Cash
      * Issue) harus tercatat di Epicor sebagai dilakukan sales tertentu, bukan akun servis default.

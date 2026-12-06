@@ -16,12 +16,12 @@ return [
     'staging_recipient' => env('CASH_ADVANCE_STAGING_RECIPIENT'),
 
     'epicor' => [
-        'base_url' => env('EPICOR_BASE_URL'), // sampai nama instance, tanpa /api/v2
-        'company' => env('EPICOR_COMPANY', '169855'),
-        'api_key' => env('EPICOR_API_KEY'),
-        'username' => env('EPICOR_USERNAME'),
-        'password' => env('EPICOR_PASSWORD'),
-        'verify_ssl' => env('EPICOR_VERIFY_SSL', true),
+        'base_url' => env('PETTYCASH_EPICOR_BASE_URL', env('EPICOR_BASE_URL')), // sampai nama instance, tanpa /api/v2
+        'company' => env('PETTYCASH_EPICOR_COMPANY', env('EPICOR_COMPANY', '169855')),
+        'api_key' => env('PETTYCASH_EPICOR_API_KEY', env('EPICOR_API_KEY')),
+        'username' => env('PETTYCASH_EPICOR_USERNAME', env('EPICOR_USERNAME')),
+        'password' => env('PETTYCASH_EPICOR_PASSWORD', env('EPICOR_PASSWORD')),
+        'verify_ssl' => env('PETTYCASH_EPICOR_VERIFY_SSL', env('EPICOR_VERIFY_SSL', true)),
         'baq' => env('CASH_ADVANCE_BAQ', 'MZN_CashAdvanceIssued'),
         'timeout' => 30,
         'top' => 1000,

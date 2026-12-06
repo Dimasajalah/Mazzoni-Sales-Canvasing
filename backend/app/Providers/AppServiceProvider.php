@@ -18,6 +18,12 @@ class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        $this->app->when([
+            \App\Services\CashAdvance\EpicorPettyCashDashboardSource::class,
+            \App\Services\CashAdvance\EpicorPettyCashReceiptNotifSource::class,
+            \App\Services\CashAdvance\PettyCashDocsCashAdvanceSource::class,
+            \App\Services\CashAdvance\EpicorArReceiptWriter::class,
+        ])->needs(\App\Services\Epicor\EpicorClient::class)->give(fn() => \App\Services\Epicor\EpicorClient::forPettyCash());
         $source = config('canvassing.data_source', env('DATA_SOURCE', 'staging'));
 
         // Only staging is implemented. Epicor adapters will be bound here later.
