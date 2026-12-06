@@ -557,6 +557,8 @@ class LeadService
             'phone' => $lead->phone,
             'email' => $lead->email,
             'nik_pic' => $lead->ktp,
+            'npwp' => $lead->npwp,
+            'country' => $lead->country,
             'salesperson_id' => $lead->salesperson_id,
         ]);
     }

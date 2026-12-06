@@ -171,4 +171,21 @@ class CustomerFromLeadEpicorTest extends TestCase
         $this->assertSame(321, $svc->create($customer)['custNum']);
         $this->assertSame([true, false], $calls);
     }
+
+    public function test_customer_built_from_a_new_lead_carries_npwp_and_country_to_the_epicor_payload(): void
+    {
+        $rep = Mockery::mock(EpicorSalesRepService::class);
+        $rep->shouldReceive('codeForName')->andReturn(null);
+        $this->app->instance(EpicorSalesRepService::class, $rep);
+        $groups = Mockery::mock(EpicorCustomerGroupService::class);
+        $groups->shouldReceive('all')->andReturn([]);
+
+        $lead = $this->lead(null);
+        $lead->update(['npwp' => '11.111.111.1-111.111']);
+        $customer = app(LeadService::class)->epicorCustomerFromLead($lead->fresh());
+        $payload = (new EpicorCustomerService(Mockery::mock(EpicorClient::class), $groups))->payload($customer);
+
+        $this->assertSame('11.111.111.1-111.111', $payload['ResaleID']);
+        $this->assertSame('Indonesia', $payload['Country']);
+    }
 }
