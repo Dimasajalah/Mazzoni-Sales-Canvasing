@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Models\Customer;
 use App\Models\User;
 use App\Services\Epicor\EpicorClient;
+use App\Services\Epicor\EpicorCustomerGroupService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
@@ -25,7 +26,7 @@ class SyncCustomersFromEpicor extends Command
 
     private const BAQ_ID = 'zIWCustomer';
 
-    public function handle(EpicorClient $client): int
+    public function handle(EpicorClient $client, EpicorCustomerGroupService $groups): int
     {
         $dryRun = (bool) $this->option('dry-run');
         $baqId = (string) ($this->option('baq') ?: config('services.epicor.customer_baq', self::BAQ_ID));
@@ -60,6 +61,8 @@ class SyncCustomersFromEpicor extends Command
         $hasTypeColumn = Schema::hasColumn('customers', 'customer_type');
         $termsCols = array_values(array_filter(['payment_terms', 'currency'], fn($c) => Schema::hasColumn('customers', $c)));
         $detailCols = array_values(array_filter(['kelurahan', 'kecamatan', 'postal_code'], fn($c) => Schema::hasColumn('customers', $c)));
+
+        $groupNames = $this->groupNamesByCode($groups);
 
         $bar = $this->output->createProgressBar($total);
         $bar->start();
@@ -111,7 +114,7 @@ class SyncCustomersFromEpicor extends Command
                 $attributes['province'] = filled($row['Customer_State']) ? $row['Customer_State'] : null;
             }
             if ($hasGroupColumn && array_key_exists('Customer_GroupCode', $row)) {
-                $attributes['customer_group'] = filled($row['Customer_GroupCode']) ? $row['Customer_GroupCode'] : null;
+                $attributes['customer_group'] = $this->groupLabel($row, $groupNames);
             }
 
             // FDD 2.2: Customer.TerritoryID -> Territory. Dasar kepemilikan Customer belum diputuskan (FDD 5.2),
@@ -250,5 +253,31 @@ class SyncCustomersFromEpicor extends Command
         }
 
         return null;
+    }
+
+    /** @return array<string, string> kode grup huruf kecil => nama grup di Epicor */
+    private function groupNamesByCode(EpicorCustomerGroupService $groups): array
+    {
+        try {
+            return collect($groups->all())
+                ->mapWithKeys(fn($g) => [mb_strtolower((string) $g['code']) => (string) $g['name']])
+                ->all();
+        } catch (Throwable $e) {
+            Log::warning('SyncCustomersFromEpicor: daftar Customer Group Epicor gagal dibaca, kode grup disimpan apa adanya', ['error' => $e->getMessage()]);
+
+            return [];
+        }
+    }
+
+    /** Customer Group disimpan sebagai nama (sama dengan dropdown New Lead), bukan kode Epicor. */
+    private function groupLabel(array $row, array $groupNames): ?string
+    {
+        $code = trim((string) ($row['Customer_GroupCode'] ?? ''));
+        if ($code === '') {
+            return null;
+        }
+        $name = $groupNames[mb_strtolower($code)] ?? trim((string) ($row['CustGrup_GroupDesc'] ?? ''));
+
+        return $name !== '' ? $name : $code;
     }
 }
