@@ -354,7 +354,7 @@ export default function CustomerActivityOverview({ customer }) {
               return (
                 <button key={p.id} type="button" className="cav-q" onClick={() => showToast('Detail pembayaran segera hadir', { warn: true })}>
                   <span className="cav-q-m">
-                    <b>{'Cash Receipt ' + p.id}</b>
+                  <b>{'Cash Receipt ' + (p.reference || p.id)}</b>
                     {line2 ? <small>{line2}</small> : null}
                     <small>{dmy(p.payment_date)}</small>
                   </span>
@@ -376,7 +376,7 @@ export default function CustomerActivityOverview({ customer }) {
             invs.list.map((v) => {
               const line2 = [
                 dmy(v.invoice_date),
-                v.order_number ? 'Order ' + v.order_number + (v.packing_slip ? ' · PS ' + v.packing_slip : '') : 'Legal No. ' + v.invoice_number,
+                v.order_number ? 'Order ' + v.order_number + (v.packing_slip ? ' · PS ' + v.packing_slip : '') : 'Legal No. ' + (v.legal_number || v.invoice_number),
               ]
                 .filter(Boolean)
                 .join(' · ')

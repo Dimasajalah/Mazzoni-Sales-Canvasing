@@ -699,8 +699,16 @@ class SalesOrderController extends Controller
             ->where('o.customer_id', $id)
             ->orderByDesc('s.ship_date')
             ->orderByDesc('s.id')
-            ->get(['s.id', 's.shipment_number', 's.epicor_pack_num', 's.ship_date', 's.status',
-                'o.id as order_id', 'o.order_number', 'o.salesperson_id']);
+            ->get([
+                's.id',
+                's.shipment_number',
+                's.epicor_pack_num',
+                's.ship_date',
+                's.status',
+                'o.id as order_id',
+                'o.order_number',
+                'o.salesperson_id'
+            ]);
 
         $inv = \Illuminate\Support\Facades\DB::table('invoices')
             ->whereIn('sales_order_id', $rows->pluck('order_id')->unique()->all())
@@ -741,7 +749,7 @@ class SalesOrderController extends Controller
             ->get(['id', 'order_number', 'salesperson_id'])
             ->keyBy('id');
 
-        $customerAllowed = $user->role !== 'sales';
+        $customerAllowed = $user->role !== 'sales' || $this->ownsCustomer($user, $id);
         foreach ($orders as $o) {
             if ($o->salesperson_id && $this->access->canAccessOwned($user, $o->salesperson_id)) {
                 $customerAllowed = true;
@@ -759,7 +767,7 @@ class SalesOrderController extends Controller
             ->where('customer_id', $id)
             ->orderByDesc('invoice_date')
             ->orderByDesc('id')
-            ->get(['id', 'invoice_number', 'epicor_invoice_num', 'sales_order_id', 'invoice_date', 'invoice_amount', 'balance', 'status']);
+            ->get(['id', 'invoice_number', 'epicor_invoice_num', 'legal_number', 'sales_order_id', 'invoice_date', 'invoice_amount', 'balance', 'status']);
 
         $out = [];
         foreach ($rows as $r) {
@@ -781,6 +789,7 @@ class SalesOrderController extends Controller
                 'order_id' => $o ? (int) $o->id : null,
                 'order_number' => $o ? (string) $o->order_number : null,
                 'packing_slip' => $s ? (string) ($s->epicor_pack_num ?: $s->shipment_number) : null,
+                'legal_number' => $r->legal_number ? (string) $r->legal_number : null,
             ];
         }
 
@@ -795,7 +804,7 @@ class SalesOrderController extends Controller
             ->where('customer_id', $id)
             ->get(['id', 'salesperson_id']);
 
-        $customerAllowed = $user->role !== 'sales';
+        $customerAllowed = $user->role !== 'sales' || $this->ownsCustomer($user, $id);
         foreach ($orders as $o) {
             if ($o->salesperson_id && $this->access->canAccessOwned($user, $o->salesperson_id)) {
                 $customerAllowed = true;
@@ -808,7 +817,7 @@ class SalesOrderController extends Controller
             ->where('payments.customer_id', $id)
             ->orderByDesc('payments.payment_date')
             ->orderByDesc('payments.id')
-            ->get(['payments.id', 'payments.amount', 'payments.method', 'payments.payment_date', 'payments.notes', 'payments.salesperson_id', 'invoices.invoice_number', 'invoices.epicor_invoice_num']);
+            ->get(['payments.id', 'payments.reference', 'payments.amount', 'payments.method', 'payments.payment_date', 'payments.notes', 'payments.salesperson_id', 'invoices.invoice_number', 'invoices.epicor_invoice_num']);
 
         $out = [];
         foreach ($rows as $r) {
@@ -823,16 +832,28 @@ class SalesOrderController extends Controller
                 'payment_date' => substr((string) $r->payment_date, 0, 10),
                 'notes' => $r->notes ? (string) $r->notes : null,
                 'invoice_number' => ($r->epicor_invoice_num ?: $r->invoice_number) ? (string) ($r->epicor_invoice_num ?: $r->invoice_number) : null,
+                'reference' => $r->reference ? (string) $r->reference : null,
             ];
         }
 
         return ApiResponse::success(['payments' => $out]);
     }
 
+    /** Customer ini milik sales tersebut (customers.salesperson_id), walau belum punya order lokal. */
+    private function ownsCustomer($user, int $id): bool
+    {
+        $owner = \Illuminate\Support\Facades\DB::table('customers')->where('id', $id)->value('salesperson_id');
+
+        return $owner && $this->access->canAccessOwned($user, $owner);
+    }
+
     /** Akses ke data Activity satu customer: bukan sales = boleh; sales = harus memiliki salah satu ordernya. */
     private function activityCustomerAllowed($user, int $id): bool
     {
         if ($user->role !== 'sales') {
+            return true;
+        }
+        if ($this->ownsCustomer($user, $id)) {
             return true;
         }
         $owners = \Illuminate\Support\Facades\DB::table('sales_orders')->where('customer_id', $id)->pluck('salesperson_id');
