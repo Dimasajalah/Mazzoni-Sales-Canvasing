@@ -435,7 +435,7 @@ export default function CustomerDetail() {
             <div className="cd-card">
               <div className="cd-rows">
                 <div><small>Salesperson</small><b>{c.salesperson_name || '—'}</b></div>
-                <div><small>Territory</small><b>{c.territory || '—'}</b></div>
+                <div><small>Territory</small><b>{c.territory_desc || c.territory || '—'}</b></div>
                 <div><small>Min. Shelf Life (Days)</small><b>{c.min_shelf_life_days ? `${c.min_shelf_life_days} hari` : '—'}</b></div>
               </div>
             </div>
@@ -444,7 +444,7 @@ export default function CustomerDetail() {
             <div className="cd-card">
               <div className="cd-rows">
                 <div><small>Credit Hold</small><b className="bad">{c.credit_hold ? 'TRUE' : 'FALSE'}</b></div>
-                <div><small>Terms</small><b>{c.payment_terms || '—'}</b></div>
+                <div><small>Terms</small><b>{c.terms_desc || c.payment_terms || '—'}</b></div>
                 <div><small>Currency</small><b>{c.currency || '—'}</b></div>
                 <div><small>Credit Limit</small><b className="bad">{c.credit_limit != null ? `Rp ${Number(c.credit_limit).toLocaleString('id-ID')}` : '—'}</b></div>
                 <div><small>Credit Total</small><b className="bad">{c.credit_total != null ? `Rp ${Number(c.credit_total).toLocaleString('id-ID', { maximumFractionDigits: 0 })}` : '—'}</b></div>

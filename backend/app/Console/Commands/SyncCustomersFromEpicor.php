@@ -157,6 +157,13 @@ class SyncCustomersFromEpicor extends Command
                     if ($custRow !== null && array_key_exists('TotOpenCredit', $custRow)) {
                         $attributes['credit_total'] = (float) $custRow['TotOpenCredit'];
                     }
+                    if ($custRow !== null) {
+                        foreach (['territory_desc' => 'TerritoryTerritoryDesc', 'terms_desc' => 'TermsDescription'] as $col => $key) {
+                            if (array_key_exists($key, $custRow)) {
+                                $attributes[$col] = filled($custRow[$key]) ? trim((string) $custRow[$key]) : null;
+                            }
+                        }
+                    }
                 } catch (Throwable $e) {
                     Log::warning('SyncCustomersFromEpicor: gagal ambil TotOpenCredit', [
                         'customer' => $customerCode,
