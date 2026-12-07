@@ -3,12 +3,17 @@
 
 namespace App\Console\Commands;
 
+use App\Models\ArInvoiceLine;
 use App\Models\Customer;
+use App\Models\Invoice;
+use App\Services\AR\ArInvoiceDetailFetcher;
+use App\Services\AR\ArInvoiceDetailMapper;
 use App\Services\AR\ArSyncPlanner;
 use App\Services\AR\ArSyncWriter;
 use App\Services\Epicor\EpicorClient;
 use Illuminate\Console\Command;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -53,19 +58,19 @@ class SyncArFromEpicor extends Command
         $file = trim((string) $this->option('file'));
 
         if ($file !== '') {
-            $this->info('Membaca hasil BAQ dari berkas: '.$file);
+            $this->info('Membaca hasil BAQ dari berkas: ' . $file);
             $rows = $this->rowsFromFile($file);
 
             if ($rows === null) {
                 return self::FAILURE;
             }
         } else {
-            $this->info('Mengambil data dari Epicor BAQ: '.self::BAQ_ID);
+            $this->info('Mengambil data dari Epicor BAQ: ' . self::BAQ_ID);
 
             try {
                 $rows = $client->getBaq(self::BAQ_ID);
             } catch (Throwable $e) {
-                $this->error('Gagal mengambil data dari Epicor: '.$e->getMessage());
+                $this->error('Gagal mengambil data dari Epicor: ' . $e->getMessage());
                 Log::error('SyncArFromEpicor: gagal fetch BAQ', ['error' => $e->getMessage()]);
 
                 return self::FAILURE;
@@ -85,7 +90,7 @@ class SyncArFromEpicor extends Command
         if ($only !== '') {
             $rows = array_values(array_filter(
                 $rows,
-                fn ($r) => (string) ($r['InvcHead_InvoiceNum'] ?? '') === $only
+                fn($r) => (string) ($r['InvcHead_InvoiceNum'] ?? '') === $only
             ));
 
             if ($rows === []) {
@@ -104,15 +109,15 @@ class SyncArFromEpicor extends Command
             ->pluck('epicor_customer_num');
 
         if ($duplicates->isNotEmpty()) {
-            $this->warn('epicor_customer_num ganda di tabel customers: '.$duplicates->implode(', '));
+            $this->warn('epicor_customer_num ganda di tabel customers: ' . $duplicates->implode(', '));
         }
 
         $now = Carbon::now('Asia/Jakarta');
         $plan = $planner->planIncludingNewCustomers($rows, $customers, $now);
 
         $this->newLine();
-        $this->info("Diterima {$fetched} baris, diproses {$plan['total_rows']}. Tanggal acuan (Asia/Jakarta): ".$now->toDateString());
-        $this->info('Customer lokal dengan epicor_customer_num: '.count($customers));
+        $this->info("Diterima {$fetched} baris, diproses {$plan['total_rows']}. Tanggal acuan (Asia/Jakarta): " . $now->toDateString());
+        $this->info('Customer lokal dengan epicor_customer_num: ' . count($customers));
 
         $groupRows = [];
         foreach (self::GROUP_LABELS as $key => $label) {
@@ -121,14 +126,14 @@ class SyncArFromEpicor extends Command
         $this->table(['Kelompok', 'Baris'], $groupRows);
 
         if ($plan['groups']['malformed'] > 0) {
-            $this->warn('Ada baris yang tidak terbaca. Kunci baris pertama dari BAQ: '.implode(', ', $firstRowKeys));
+            $this->warn('Ada baris yang tidak terbaca. Kunci baris pertama dari BAQ: ' . implode(', ', $firstRowKeys));
         }
 
         $this->newLine();
-        $this->info('Isi /ar setelah sinkronisasi: Rp '.$this->rupiah($plan['total']));
+        $this->info('Isi /ar setelah sinkronisasi: Rp ' . $this->rupiah($plan['total']));
         $this->table(
             ['Bucket', 'Saldo (Rp)'],
-            array_map(fn (string $b) => [$b, $this->rupiah($plan['buckets'][$b])], ArSyncPlanner::BUCKETS)
+            array_map(fn(string $b) => [$b, $this->rupiah($plan['buckets'][$b])], ArSyncPlanner::BUCKETS)
         );
         $this->line("Invoice telat: {$plan['overdue_count']} | Customer dengan piutang: {$plan['customers_with_ar']} | Invoice berstatus hold (ikut masuk): {$plan['held_in_ok']}");
 
@@ -143,7 +148,7 @@ class SyncArFromEpicor extends Command
         $this->table(
             ['Sales Rep (Epicor)', 'Invoice', 'Pengguna aplikasi'],
             array_map(
-                fn ($repCode, $count) => [
+                fn($repCode, $count) => [
                     $repCode,
                     $count,
                     ($ownerId = $writer->ownerId($repCode === '(kosong)' ? '' : (string) $repCode)) !== null ? "pengguna id {$ownerId}" : '-',
@@ -156,11 +161,11 @@ class SyncArFromEpicor extends Command
         if ($plan['new_customers'] !== []) {
             $limit = max(1, (int) $this->option('samples'));
             $this->newLine();
-            $this->warn(count($plan['new_customers']).' customer Epicor belum ada di lokal. Dengan --apply dibuat sebagai customer minimal (pemilik diisi bila kode Sales Rep cocok dengan salesperson_code pengguna):');
+            $this->warn(count($plan['new_customers']) . ' customer Epicor belum ada di lokal. Dengan --apply dibuat sebagai customer minimal (pemilik diisi bila kode Sales Rep cocok dengan salesperson_code pengguna):');
             $this->table(
                 ['CustNum', 'Cust. ID', 'Nama', 'Sales Rep', 'Pemilik lokal', 'Invoice', 'Saldo (Rp)'],
                 array_map(
-                    fn (array $u) => [
+                    fn(array $u) => [
                         $u['cust_num'],
                         $u['cust_id'],
                         $u['name'],
@@ -173,7 +178,7 @@ class SyncArFromEpicor extends Command
                 )
             );
             if (count($plan['new_customers']) > $limit) {
-                $this->line('... dan '.(count($plan['new_customers']) - $limit).' customer lainnya.');
+                $this->line('... dan ' . (count($plan['new_customers']) - $limit) . ' customer lainnya.');
             }
         }
 
@@ -231,7 +236,7 @@ class SyncArFromEpicor extends Command
         try {
             $result = $writer->apply($rows, $now);
         } catch (Throwable $e) {
-            $this->error('Gagal menulis, semua perubahan dibatalkan: '.$e->getMessage());
+            $this->error('Gagal menulis, semua perubahan dibatalkan: ' . $e->getMessage());
             Log::error('SyncArFromEpicor: gagal menulis', ['error' => $e->getMessage()]);
 
             return self::FAILURE;
@@ -247,16 +252,17 @@ class SyncArFromEpicor extends Command
             ['Invoice diperbarui', $result['invoices_updated']],
         ]);
 
+        $this->refreshDetails($result['plan']['ok']);
         if ($result['unresolved_reps'] !== []) {
-            $this->warn('Kode Sales Rep Epicor tanpa pengguna aplikasi (salesperson_code), customernya tetap tanpa pemilik: '.implode(', ', $result['unresolved_reps']));
+            $this->warn('Kode Sales Rep Epicor tanpa pengguna aplikasi (salesperson_code), customernya tetap tanpa pemilik: ' . implode(', ', $result['unresolved_reps']));
         }
 
         if ($result['customer_conflicts'] !== []) {
-            $this->warn('Dilewati, kode customer sudah tertaut ke customer Epicor lain: '.implode(', ', $result['customer_conflicts']));
+            $this->warn('Dilewati, kode customer sudah tertaut ke customer Epicor lain: ' . implode(', ', $result['customer_conflicts']));
         }
 
         if ($result['invoice_conflicts'] !== []) {
-            $this->warn('Dilewati, nomor invoice sudah dipakai invoice lain yang bukan dari Epicor: '.implode(', ', $result['invoice_conflicts']));
+            $this->warn('Dilewati, nomor invoice sudah dipakai invoice lain yang bukan dari Epicor: ' . implode(', ', $result['invoice_conflicts']));
         }
 
         return self::SUCCESS;
@@ -280,7 +286,7 @@ class SyncArFromEpicor extends Command
         $decoded = json_decode($json, true);
 
         if (! is_array($decoded)) {
-            $this->error('Isi berkas bukan JSON yang valid: '.json_last_error_msg());
+            $this->error('Isi berkas bukan JSON yang valid: ' . json_last_error_msg());
 
             return null;
         }
@@ -294,6 +300,57 @@ class SyncArFromEpicor extends Command
         }
 
         return array_values($rows);
+    }
+
+    /**
+     * Ambil detail tiap invoice dari Epicor (tipe, terms, alamat tagih, sales order, baris) dan simpan.
+     * Dijalankan di luar transaksi sinkronisasi. Satu invoice yang gagal tidak menghentikan yang lain,
+     * data lokal lamanya dibiarkan.
+     */
+    private function refreshDetails(array $planned): void
+    {
+        $fetcher = app(ArInvoiceDetailFetcher::class);
+        $mapper = app(ArInvoiceDetailMapper::class);
+        $done = 0;
+        $failed = [];
+
+        foreach ($planned as $row) {
+            $num = (string) $row['epicor_invoice_num'];
+
+            try {
+                $data = $fetcher->fetch((int) $num);
+                $invoice = Invoice::where('epicor_invoice_num', $num)->first();
+
+                if ($data === null || ! $invoice) {
+                    $failed[] = $num;
+
+                    continue;
+                }
+
+                $mapped = $mapper->map($data);
+
+                DB::transaction(function () use ($invoice, $mapped) {
+                    $invoice->forceFill($mapped['invoice'])->save();
+                    ArInvoiceLine::where('invoice_id', $invoice->id)->delete();
+
+                    foreach ($mapped['lines'] as $line) {
+                        ArInvoiceLine::create($line + ['invoice_id' => $invoice->id]);
+                    }
+                });
+
+                $done++;
+            } catch (Throwable $e) {
+                $failed[] = $num;
+                Log::warning('SyncArFromEpicor: detail invoice gagal', ['invoice' => $num, 'error' => $e->getMessage()]);
+            }
+        }
+
+        $this->newLine();
+        $this->info("Detail dari Epicor: {$done} invoice diperbarui.");
+
+        if ($failed !== []) {
+            $this->warn('Detail gagal diambil (data lokal dibiarkan): '.implode(', ', $failed));
+        }
     }
 
     private function rupiah(float $value): string
