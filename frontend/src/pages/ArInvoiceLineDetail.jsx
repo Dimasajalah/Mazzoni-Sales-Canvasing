@@ -67,7 +67,7 @@ export default function ArInvoiceLineDetail() {
 
   const gross = n0(line.quantity) * n0(line.unit_price)
   const disc = n0(line.discount_amount)
-  const subtotal = lines.reduce((s, l) => s + n0(l.amount), 0)
+  const subtotal = inv.subtotal != null ? n0(inv.subtotal) : lines.reduce((s, l) => s + n0(l.amount), 0)
   const invAmount = inv.invoice_amount != null ? n0(inv.invoice_amount) : subtotal
   const sub = [line.group_name, line.packing_slip ? `Packing Slip ${line.packing_slip}` : ''].filter(Boolean).join(' · ')
 
@@ -111,13 +111,13 @@ export default function ArInvoiceLineDetail() {
         <div className="ard-card">
           <div className="ard-h">Invoice Totals</div>
           <Row label="Subtotal" value={fmtIdr(subtotal)} />
-          <Row label="Less Adv Billed" value={fmtIdr(0)} />
-          <Row label="Tax" value={fmtIdr(0)} />
-          <Row label="Less Prepaid Deposits" value={fmtIdr(0)} />
-          <Row label="Rounding" value={fmtIdr(0)} />
-          <Row label="Less Cash Deposits" value={fmtIdr(0)} />
+          <Row label="Less Adv Billed" value={fmtIdr(n0(inv.adv_billed))} />
+          <Row label="Tax" value={fmtIdr(n0(inv.tax_amount))} />
+          <Row label="Less Prepaid Deposits" value={fmtIdr(n0(inv.prepaid_deposits))} />
+          <Row label="Rounding" value={fmtIdr(n0(inv.rounding))} />
+          <Row label="Less Cash Deposits" value={fmtIdr(n0(inv.cash_deposits))} />
           <Row label="Invoice Amount" value={fmtIdr(invAmount)} />
-          <Row label="Deposit Balance" value={fmtIdr(0)} />
+          <Row label="Deposit Balance" value={fmtIdr(n0(inv.deposit_balance))} />
           <Row label="Invoice Balance" value={fmtIdr(inv.balance)} red />
         </div>
       </div>

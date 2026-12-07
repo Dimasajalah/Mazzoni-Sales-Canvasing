@@ -17,19 +17,15 @@ class ArInvoiceDetailMapper
     {
         $head = $data['InvcHead'][0] ?? [];
 
-        $taxByLine = [];
-        foreach ($data['InvcTax'] ?? [] as $tax) {
-            $no = (int) ($tax['InvoiceLine'] ?? 0);
-            $taxByLine[$no] = ($taxByLine[$no] ?? 0) + (float) ($tax['TaxAmt'] ?? 0);
-        }
-
         $lines = [];
         $orders = [];
+        $advBilled = 0.0;
 
         foreach ($data['InvcDtl'] ?? [] as $i => $d) {
             $lineNo = (int) ($d['InvoiceLine'] ?? ($i + 1));
             $orderNum = (int) ($d['OrderNum'] ?? 0);
             $packNum = (int) ($d['PackNum'] ?? 0);
+            $advBilled += (float) ($d['DspAdvanceBillCredit'] ?? 0);
 
             if ($orderNum > 0) {
                 $orders[$orderNum] = (string) $orderNum;
@@ -52,7 +48,7 @@ class ArInvoiceDetailMapper
                 'group_name' => $this->text($d['ProdCodeDescription'] ?? null) ?? $this->text($d['ProdCode'] ?? null),
                 'discount_pct' => (float) ($d['DiscountPercent'] ?? 0),
                 'discount_amount' => (float) ($d['Discount'] ?? 0),
-                'tax_amount' => round($taxByLine[$lineNo] ?? 0, 2),
+                'tax_amount' => (float) ($d['DspLineTax'] ?? $d['LineTax'] ?? 0),
             ];
         }
 
@@ -65,6 +61,13 @@ class ArInvoiceDetailMapper
                 'bill_to_code' => $this->text($head['BTCustID'] ?? null),
                 'bill_to_address' => $this->address($head),
                 'sales_order' => $orders === [] ? null : implode(', ', $orders),
+                'subtotal' => (float) ($head['DspSubTotal'] ?? 0),
+                'adv_billed' => $advBilled,
+                'tax_amount' => (float) ($head['DspTaxAmt'] ?? 0),
+                'prepaid_deposits' => (float) ($head['DspPrepDeposit'] ?? 0),
+                'rounding' => (float) ($head['DspRounding'] ?? 0),
+                'cash_deposits' => (float) ($head['DepositCredit'] ?? 0),
+                'deposit_balance' => (float) ($head['DepositBalance'] ?? 0),
             ],
             'lines' => $lines,
         ];
