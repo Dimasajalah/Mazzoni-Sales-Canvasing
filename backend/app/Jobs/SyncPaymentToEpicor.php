@@ -6,6 +6,7 @@ use App\Models\Payment;
 use App\Services\CashAdvance\ArReceiptSyncException;
 use App\Services\CashAdvance\CashDeskNotConfiguredException;
 use App\Services\CashAdvance\EpicorArReceiptWriter;
+use App\Services\CashAdvance\EpicorPettyCashIssueWriter;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -33,7 +34,7 @@ class SyncPaymentToEpicor
         static::dispatchAfterResponse($payment->id);
     }
 
-    public function handle(EpicorArReceiptWriter $writer): void
+    public function handle(EpicorArReceiptWriter $writer, EpicorPettyCashIssueWriter $issueWriter): void
     {
         // Klaim atomik supaya dua proses tidak mengirim pembayaran yang sama.
         $claimed = Payment::whereKey($this->paymentId)
@@ -85,8 +86,20 @@ class SyncPaymentToEpicor
                 'epicor_head_num' => $res['head_num'],
                 'epicor_synced_at' => now(),
                 'epicor_error' => null,
-            ]);
-        } catch (CashDeskNotConfiguredException) {
+                ]);
+
+                if ($payment->proof_path) {
+                    try {
+                        $issueWriter->attach($res['desk_id'] . '-' . $res['reference_num'], [[
+                            'path' => $payment->proof_path,
+                            'original_name' => basename($payment->proof_path),
+                        ]]);
+                    } catch (\Throwable $e) {
+                        Log::warning('Unggah foto bukti pembayaran AR ke Epicor gagal', ['payment_id' => $payment->id, 'error' => $e->getMessage()]);
+                        Payment::whereKey($payment->id)->update(['epicor_error' => mb_substr('Foto bukti gagal diunggah: ' . $e->getMessage(), 0, 1000)]);
+                    }
+                }
+            } catch (CashDeskNotConfiguredException) {
             $this->mark($payment, 'skipped', 'Sales belum dipetakan ke Cash Desk.');
         } catch (ArReceiptSyncException $e) {
             Log::warning('Sinkron pembayaran AR ke Epicor gagal', ['payment_id' => $payment->id, 'error' => $e->getMessage()]);
