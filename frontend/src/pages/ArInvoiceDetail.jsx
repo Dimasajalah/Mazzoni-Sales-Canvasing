@@ -134,7 +134,7 @@ export default function ArInvoiceDetail() {
 
                 <div className="ard-card">
                     <div className="ard-h">Sold To / Bill To</div>
-                    <Row label="Customer" value={inv.bill_to_code} />
+                    <Row label="Customer" value={inv.bill_to_code || inv.customer?.customer_code} />
                     <Row label="Name" value={inv.customer?.name} />
                     <Row label="Alamat" value={inv.bill_to_address} top />
                 </div>

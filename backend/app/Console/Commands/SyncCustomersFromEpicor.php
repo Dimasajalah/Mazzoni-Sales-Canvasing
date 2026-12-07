@@ -132,6 +132,10 @@ class SyncCustomersFromEpicor extends Command
             if (array_key_exists('Customer_NIKNum_c', $row)) {
                 $attributes['nik_pic'] = filled($row['Customer_NIKNum_c']) ? trim((string) $row['Customer_NIKNum_c']) : null;
             }
+            // NPWP = Customer.ResaleID (Tax ID di kartu Indonesia). Epicor yang terisi dibaca ke app; yang kosong tidak menghapus NPWP lokal.
+            if (filled($row['Customer_ResaleID'] ?? null)) {
+                $attributes['npwp'] = trim((string) $row['Customer_ResaleID']);
+            }
             if (array_key_exists('Customer_BMT_ClaimValue_c', $row)) {
                 $attributes['claim_balance'] = (float) ($row['Customer_BMT_ClaimValue_c'] ?? 0);
             }
