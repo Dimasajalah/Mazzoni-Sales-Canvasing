@@ -133,10 +133,14 @@ class ArSyncPlanner
                 'days_overdue' => $days,
                 'aging_bucket' => $bucket,
                 'sales_rep' => $rep,
+                'legal_number' => $this->text($row['InvcHead_LegalNumber'] ?? null),
+                'invoice_type' => $this->text($row['InvcHead_InvoiceType'] ?? null),
+                'terms' => $this->text($row['InvcHead_TermsCode'] ?? null),
+                'currency' => $this->text($row['InvcHead_CurrencyCode'] ?? null),
             ];
         }
 
-        $unmatchedList = array_map(fn (array $u) => [
+        $unmatchedList = array_map(fn(array $u) => [
             'cust_num' => $u['cust_num'],
             'cust_id' => $u['cust_id'],
             'name' => $u['name'],
@@ -144,14 +148,14 @@ class ArSyncPlanner
             'invoices' => $u['invoices'],
             'total' => $u['cents'] / 100.0,
         ], array_values($unmatched));
-        usort($unmatchedList, fn (array $a, array $b) => $b['total'] <=> $a['total']);
+        usort($unmatchedList, fn(array $a, array $b) => $b['total'] <=> $a['total']);
 
         return [
             'total_rows' => count($rows),
             'groups' => $groups,
             'ok' => $ok,
             'total' => $totalCents / 100.0,
-            'buckets' => array_map(fn (int $c) => $c / 100.0, $bucketCents),
+            'buckets' => array_map(fn(int $c) => $c / 100.0, $bucketCents),
             'overdue_count' => $overdueCount,
             'customers_with_ar' => count($customerIds),
             'held_in_ok' => $heldInOk,
@@ -187,8 +191,8 @@ class ArSyncPlanner
     /** Hari telat dihitung dari tanggal saja (tanpa jam), memakai tanggal lokal milik $now. */
     private function daysOverdue(string $dueDate, CarbonInterface $now): int
     {
-        $due = strtotime($dueDate.' 00:00:00 UTC');
-        $today = strtotime($now->format('Y-m-d').' 00:00:00 UTC');
+        $due = strtotime($dueDate . ' 00:00:00 UTC');
+        $today = strtotime($now->format('Y-m-d') . ' 00:00:00 UTC');
 
         return (int) floor(($today - $due) / 86400);
     }
@@ -226,6 +230,17 @@ class ArSyncPlanner
         }
 
         return $m[1];
+    }
+
+    private function text(mixed $value): ?string
+    {
+        if (! is_scalar($value)) {
+            return null;
+        }
+
+        $text = trim((string) $value);
+
+        return $text === '' ? null : $text;
     }
 
     private function flag(mixed $value): bool

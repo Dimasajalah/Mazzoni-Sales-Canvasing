@@ -114,6 +114,10 @@ class ArSyncWriter
                     'balance' => $invoice['balance'],
                     'status' => 'OPEN',
                     'sync_status' => 'SYNCED',
+                    'legal_number' => $invoice['legal_number'],
+                    'invoice_type' => $invoice['invoice_type'],
+                    'terms' => $invoice['terms'],
+                    'currency' => $invoice['currency'],
                 ];
 
                 $existing = Invoice::where('epicor_invoice_num', $invoice['epicor_invoice_num'])->first();
