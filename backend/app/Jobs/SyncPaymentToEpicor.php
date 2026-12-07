@@ -32,8 +32,10 @@ class SyncPaymentToEpicor
         static::dispatchAfterResponse($payment->id);
     }
 
-    public function handle(EpicorArReceiptWriter $writer, EpicorPettyCashIssueWriter $issueWriter): void
+    public function handle(EpicorArReceiptWriter $writer, ?EpicorPettyCashIssueWriter $issueWriter = null): void
     {
+        $issueWriter ??= app(EpicorPettyCashIssueWriter::class);
+        
         // Klaim atomik supaya dua proses tidak mengirim pembayaran yang sama.
         $claimed = Payment::whereKey($this->paymentId)
             ->whereIn('epicor_sync_status', ['pending', 'failed'])
