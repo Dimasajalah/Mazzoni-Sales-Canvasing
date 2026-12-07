@@ -19,9 +19,7 @@ class SyncPaymentToEpicor
 {
     use Dispatchable;
 
-    public function __construct(public int $paymentId)
-    {
-    }
+    public function __construct(public int $paymentId) {}
 
     /** Dipanggil dari PaymentService: tandai pending lalu kirim SETELAH respons ke app terkirim. */
     public static function queue(Payment $payment): void
@@ -86,29 +84,76 @@ class SyncPaymentToEpicor
                 'epicor_head_num' => $res['head_num'],
                 'epicor_synced_at' => now(),
                 'epicor_error' => null,
-                ]);
+            ]);
 
-                if ($payment->proof_path) {
-                    try {
-                        $issueWriter->attach($res['desk_id'] . '-' . $res['reference_num'], [[
-                            'path' => $payment->proof_path,
-                            'original_name' => basename($payment->proof_path),
-                        ]]);
-                    } catch (\Throwable $e) {
-                        Log::warning('Unggah foto bukti pembayaran AR ke Epicor gagal', ['payment_id' => $payment->id, 'error' => $e->getMessage()]);
-                        Payment::whereKey($payment->id)->update(['epicor_error' => mb_substr('Foto bukti gagal diunggah: ' . $e->getMessage(), 0, 1000)]);
+            if ($payment->proof_path) {
+                $proofPath = $this->shrinkProof($payment->proof_path);
+                try {
+                    $issueWriter->attach($res['desk_id'] . '-' . $res['reference_num'], [[
+                        'path' => $proofPath,
+                        'original_name' => basename($proofPath),
+                    ]]);
+                } catch (\Throwable $e) {
+                    Log::warning('Unggah foto bukti pembayaran AR ke Epicor gagal', ['payment_id' => $payment->id, 'error' => $e->getMessage()]);
+                    Payment::whereKey($payment->id)->update(['epicor_error' => mb_substr('Foto bukti gagal diunggah: ' . $e->getMessage(), 0, 1000)]);
+                } finally {
+                    if ($proofPath !== $payment->proof_path) {
+                        @unlink(storage_path('app/public/' . $proofPath));
                     }
                 }
-            } catch (CashDeskNotConfiguredException) {
+            }
+        } catch (CashDeskNotConfiguredException) {
             $this->mark($payment, 'skipped', 'Sales belum dipetakan ke Cash Desk.');
         } catch (ArReceiptSyncException $e) {
             Log::warning('Sinkron pembayaran AR ke Epicor gagal', ['payment_id' => $payment->id, 'error' => $e->getMessage()]);
             $extra = ['epicor_cash_desk_id' => $e->deskId, 'epicor_reference_num' => $e->refNum];
-            $this->mark($payment, 'failed', $e->getMessage(), array_filter($extra, fn ($v) => $v !== null));
+            $this->mark($payment, 'failed', $e->getMessage(), array_filter($extra, fn($v) => $v !== null));
         } catch (\Throwable $e) {
             Log::warning('Sinkron pembayaran AR ke Epicor gagal', ['payment_id' => $payment->id, 'error' => $e->getMessage()]);
             $this->mark($payment, 'failed', $e->getMessage());
         }
+    }
+
+    /** Kecilkan foto bukti bila mendekati batas 5 MB fungsi Attachment Epicor. Mengembalikan path relatif; path asli bila tidak perlu atau gagal. */
+    private function shrinkProof(string $relPath): string
+    {
+        $full = storage_path('app/public/' . $relPath);
+        if (! is_file($full) || filesize($full) <= 4 * 1024 * 1024) {
+            return $relPath;
+        }
+
+        @ini_set('memory_limit', '512M');
+        $img = @imagecreatefromstring((string) file_get_contents($full));
+        if (! $img) {
+            return $relPath;
+        }
+
+        $orientation = function_exists('exif_read_data') ? (@exif_read_data($full)['Orientation'] ?? 1) : 1;
+        $angle = [3 => 180, 6 => -90, 8 => 90][$orientation] ?? 0;
+        if ($angle !== 0) {
+            $rotated = imagerotate($img, $angle, 0);
+            if ($rotated) {
+                imagedestroy($img);
+                $img = $rotated;
+            }
+        }
+
+        $w = imagesx($img);
+        $h = imagesy($img);
+        if (max($w, $h) > 2000) {
+            $scale = 2000 / max($w, $h);
+            $small = imagescale($img, (int) round($w * $scale), (int) round($h * $scale));
+            if ($small) {
+                imagedestroy($img);
+                $img = $small;
+            }
+        }
+
+        $newRel = 'payments/epicor-' . pathinfo($relPath, PATHINFO_FILENAME) . '.jpg';
+        $ok = imagejpeg($img, storage_path('app/public/' . $newRel), 80);
+        imagedestroy($img);
+
+        return $ok ? $newRel : $relPath;
     }
 
     private function mark(Payment $payment, string $status, string $error, array $extra = []): void
