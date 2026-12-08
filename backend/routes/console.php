@@ -17,3 +17,11 @@ Schedule::command('epicor:sync-customers')
         \Illuminate\Support\Facades\Log::error('Scheduled epicor:sync-customers gagal.');
     });
 
+    
+Schedule::command('ar:sync --apply --force')
+    ->everyThirtyMinutes()
+    ->withoutOverlapping()
+    ->onFailure(function () {
+        \Illuminate\Support\Facades\Log::error('Scheduled ar:sync gagal.');
+    });
+
