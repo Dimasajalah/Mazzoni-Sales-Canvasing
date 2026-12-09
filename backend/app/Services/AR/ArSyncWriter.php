@@ -8,6 +8,7 @@ use App\Models\Invoice;
 use App\Models\User;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Menulis hasil BAQ BMT_AgingAR ke tabel customers dan invoices.
@@ -128,10 +129,17 @@ class ArSyncWriter
                     continue;
                 }
 
-                // Nomor yang sama sudah dipakai invoice lain yang bukan dari Epicor: jangan ditimpa.
-                if (Invoice::where('invoice_number', $invoice['invoice_number'])->exists()) {
-                    $result['invoice_conflicts'][] = $invoice['invoice_number'];
-                    continue;
+                // Nomor yang sama sudah dipakai invoice lain. Bila itu data lokal bukan Epicor (uji/contoh), Epicor menang:
+                // data lokalnya tidak dihapus, hanya dipindah ke nomor STG-<nomor>. Bila sudah tertaut ke Epicor, dilewati.
+                $clash = Invoice::where('invoice_number', $invoice['invoice_number'])->first();
+
+                if ($clash) {
+                    if (! blank($clash->epicor_invoice_num)) {
+                        $result['invoice_conflicts'][] = $invoice['invoice_number'];
+                        continue;
+                    }
+
+                    $this->moveAside($clash);
                 }
 
                 (new Invoice())->forceFill($attributes + [
@@ -146,6 +154,21 @@ class ArSyncWriter
 
             return $result;
         });
+    }
+
+    /** Pindahkan invoice non-Epicor ke nomor STG-<nomor> supaya nomor aslinya bisa dipakai invoice Epicor. */
+    private function moveAside(Invoice $clash): void
+    {
+        $old = (string) $clash->invoice_number;
+        $new = 'STG-' . $old;
+
+        if (Invoice::where('invoice_number', $new)->exists()) {
+            $new .= '-' . $clash->id;
+        }
+
+        $clash->forceFill(['invoice_number' => $new])->save();
+
+        Log::warning('ArSyncWriter: invoice non-Epicor dipindah nomornya karena bentrok dengan invoice Epicor', ['id' => $clash->id, 'dari' => $old, 'ke' => $new]);
     }
 
     /**
