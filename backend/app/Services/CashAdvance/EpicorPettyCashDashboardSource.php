@@ -2,6 +2,7 @@
 //backend/app/Services/CashAdvance/EpicorPettyCashDashboardSource.php
 namespace App\Services\CashAdvance;
 
+use App\Models\User;
 use App\Services\Epicor\EpicorClient;
 
 /**
@@ -22,7 +23,17 @@ class EpicorPettyCashDashboardSource implements PettyCashDashboardSource
         'BIAYA LAIN' => ['display_name' => 'Lain-lain', 'icon' => 'other', 'sort_order' => 6],
     ];
 
-    public function __construct(private readonly EpicorClient $client) {}
+    public function __construct(private readonly EpicorClient $client, private readonly CashAdvanceOwnership $ownership) {}
+
+    /** Semua dokumen desk dari BMT_PettyCash_Docs, sudah disaring ke dokumen milik sales ini. */
+    private function ownDocs(string $salesId, string $cashDeskId): array
+    {
+        return $this->ownership->filter(
+            $this->client->getBaqWithParams('BMT_PettyCash_Docs', ['CashDeskID' => $cashDeskId]),
+            $salesId,
+            $cashDeskId,
+        );
+    }
 
     public function summary(string $salesId, string $month): ?array
     {
@@ -31,13 +42,19 @@ class EpicorPettyCashDashboardSource implements PettyCashDashboardSource
             return null; // E-01
         }
 
-        $rows = $this->client->getBaqWithParams('BMT_PettyCash_Summary', ['CashDeskID' => $cashDeskId]);
-        if (! $rows) {
+        $summaryRows = $this->client->getBaqWithParams('BMT_PettyCash_Summary', ['CashDeskID' => $cashDeskId]);
+        if (! $summaryRows) {
             return ['cash_desk' => $cashDeskId, 'balance' => 0.0, 'total_issue' => 0.0, 'total_receipt' => 0.0, 'total_issue_all' => 0.0];
         }
 
-        $balance = (float) ($rows[0]['PCashDesk_InitTotalBal'] ?? 0);
-        $cashDeskName = $rows[0]['PCashDesk_BMT_WorkForceID_c'] ?? $cashDeskId; // FDD 4.4-B01: WorkforceID, bukan nama desk
+        $rows = $this->ownDocs($salesId, $cashDeskId);
+        $isDeskOwner = $this->ownership->isDeskOwner($salesId, $cashDeskId);
+
+        // Saldo awal desk hanya milik pemilik desk; sales lain mulai dari 0 dan hanya menghitung dokumennya sendiri.
+        $balance = $isDeskOwner ? (float) ($summaryRows[0]['PCashDesk_InitTotalBal'] ?? 0) : 0.0;
+        $cashDeskName = $isDeskOwner
+            ? ($summaryRows[0]['PCashDesk_BMT_WorkForceID_c'] ?? $cashDeskId) // FDD 4.4-B01: WorkforceID, bukan nama desk
+            : (User::where('username', $salesId)->value('name') ?: $cashDeskId);
         $totalIssuePosted = 0.0;   // B03
         $totalReceiptPosted = 0.0; // B04
         $totalIssueAll = 0.0;      // B10
@@ -90,7 +107,7 @@ class EpicorPettyCashDashboardSource implements PettyCashDashboardSource
             return [];
         }
 
-        $rows = $this->client->getBaqWithParams('BMT_PettyCash_Category', ['CashDeskID' => $cashDeskId]);
+        $rows = $this->ownDocs($salesId, $cashDeskId);
 
         $totals = [];
         foreach ($rows as $r) {
@@ -131,13 +148,13 @@ class EpicorPettyCashDashboardSource implements PettyCashDashboardSource
             ];
         })->sortBy([['sort_order', 'asc'], ['display_name', 'asc']])->values()->all();
         
-        return array_merge($issue, $this->receiptCategories($cashDeskId, $month, $iconOverrides));
+        return array_merge($issue, $this->receiptCategories($cashDeskId, $month, $iconOverrides, $rows));
     }
 
     
-    private function receiptCategories(string $cashDeskId, string $month, array $iconOverrides): array
+    private function receiptCategories(string $cashDeskId, string $month, array $iconOverrides, array $docs): array
     {
-        $rows = $this->client->getBaqWithParams('BMT_PettyCash_Docs', ['CashDeskID' => $cashDeskId], "PCashDoc_Direction eq 'CR' and PCashDoc_Posted eq true");
+        $rows = array_filter($docs, fn($r) => ($r['PCashDoc_Direction'] ?? '') === 'CR' && $this->isPosted($r));
 
         $totals = [];
         foreach ($rows as $r) {
@@ -187,7 +204,7 @@ class EpicorPettyCashDashboardSource implements PettyCashDashboardSource
             $filter .= " and PCashDoc_OprTypeCode eq '" . str_replace("'", "''", $operationType) . "'";
         }
 
-        $rows = $this->client->getBaqWithParams('BMT_PettyCash_Docs', ['CashDeskID' => $cashDeskId], $filter);
+        $rows = $this->ownership->filter($this->client->getBaqWithParams('BMT_PettyCash_Docs', ['CashDeskID' => $cashDeskId], $filter), $salesId, $cashDeskId);
 
         return collect($rows)
             ->filter(fn($r) => $this->inMonth($r['PCashDoc_CreateDate'] ?? null, $month))
@@ -212,7 +229,7 @@ class EpicorPettyCashDashboardSource implements PettyCashDashboardSource
         $ref = (int) $m[1];
 
         // Kepemilikan: dokumen harus ada di daftar Cash Issue milik desk user ini.
-        $own = collect($this->client->getBaqWithParams('BMT_PettyCash_Docs', ['CashDeskID' => $cashDeskId], "PCashDoc_Direction eq 'CI'"))
+        $own = collect($this->ownership->filter($this->client->getBaqWithParams('BMT_PettyCash_Docs', ['CashDeskID' => $cashDeskId], "PCashDoc_Direction eq 'CI'"), $salesId, $cashDeskId))
             ->first(fn($r) => (int) ($r['PCashDoc_ReferenceNum'] ?? 0) === $ref);
         if (! $own) {
             return null;

@@ -15,6 +15,16 @@ return [
     // Hanya untuk uji dengan data staging: ganti penerima pada data contoh dengan login Anda sendiri.
     'staging_recipient' => env('CASH_ADVANCE_STAGING_RECIPIENT'),
 
+    // Pemilik tiap desk bersama, format env: "COL01:jbr-yus1,COL02:jbr-ban1". Dokumen desk yang belum punya pemilik hanya tampil ke akun ini.
+    'desk_owners' => collect(explode(',', (string) env('CASH_ADVANCE_DESK_OWNERS', 'COL01:jbr-yus1')))
+        ->filter()
+        ->mapWithKeys(function ($pair) {
+            [$desk, $owner] = array_pad(explode(':', $pair, 2), 2, null);
+            return [trim((string) $desk) => trim((string) $owner)];
+        })
+        ->filter()
+        ->all(),
+
     'epicor' => [
         'base_url' => env('PETTYCASH_EPICOR_BASE_URL', env('EPICOR_BASE_URL')), // sampai nama instance, tanpa /api/v2
         'company' => env('PETTYCASH_EPICOR_COMPANY', env('EPICOR_COMPANY', '169855')),

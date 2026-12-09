@@ -91,6 +91,12 @@ class EpicorPettyCashIssueWriter implements PettyCashIssueWriter
             }
         }
 
+        try {
+            app(CashAdvanceOwnership::class)->record((string) $saved['CashDeskID'], (int) $saved['ReferenceNum'], $salesId);
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Cash Issue: gagal mencatat pemilik dokumen', ['ref' => $saved['ReferenceNum'], 'error' => $e->getMessage()]);
+        }
+
         return [
             'id' => $saved['CashDeskID'] . '-' . $saved['ReferenceNum'], // tidak ada id tunggal auto-increment; gabungan desk+ref sudah unik
             'cash_document' => 'CD-' . str_pad((string) $saved['ReferenceNum'], 4, '0', STR_PAD_LEFT), // FDD 4.8-B02: Cash Document = ReferenceNum, bukan Legal Number
