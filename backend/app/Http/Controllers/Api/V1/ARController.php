@@ -6,6 +6,7 @@ use App\Helpers\Aging;
 use App\Helpers\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Models\Invoice;
+use App\Services\AR\ArLiveRefresher;
 use App\Services\ARService;
 use App\Services\PaymentService;
 use Illuminate\Http\JsonResponse;
@@ -16,7 +17,8 @@ class ARController extends Controller
 {
     public function __construct(
         private readonly ARService $arService,
-        private readonly PaymentService $paymentService
+        private readonly PaymentService $paymentService,
+        private readonly ArLiveRefresher $liveRefresher
     ) {}
 
     public function aging(Request $request): JsonResponse
@@ -27,6 +29,8 @@ class ARController extends Controller
         if ($request->filled('customer_id')) {
             return ApiResponse::success($this->arService->aging((int) $request->get('customer_id'), $bucket));
         }
+
+        $this->liveRefresher->refreshFor($request->user());
 
         return ApiResponse::success($this->arService->portfolio($request->user(), $bucket));
     }
